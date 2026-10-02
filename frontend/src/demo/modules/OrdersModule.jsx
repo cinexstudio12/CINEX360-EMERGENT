@@ -4,6 +4,7 @@ import { useDemo } from "../DemoContext";
 import { Kpi, Panel, Pill, Seg, DemoTag, Empty, Table, statusTone } from "../ui";
 import { BarsChart } from "../Charts";
 import { deliveryService, fmt } from "@/services";
+import { Kds } from "./Kds";
 
 const STATUS = [["all", "All"], ["new", "New"], ["preparing", "Preparing"], ["ready", "Ready"], ["completed", "Completed"]];
 const NEXT_LABEL = { new: "Accept", preparing: "Ready", ready: "Complete" };
@@ -45,38 +46,6 @@ const OrderList = () => {
           </AnimatePresence>
         </div>
       )}
-    </>
-  );
-};
-
-const Kds = () => {
-  const d = useDemo();
-  const [station, setStation] = useState("All");
-  const cols = [["new", "New"], ["preparing", "Preparing"], ["ready", "Ready"]];
-  return (
-    <>
-      <div className="flex items-center justify-between gap-3 flex-wrap"><Seg options={["All", "Kitchen", "Bar", "Dessert"]} value={station} onChange={setStation} testId="kds-station" /><p className="text-xs muted">Click a card to move it forward</p></div>
-      <div className="grid md:grid-cols-3 gap-4">
-        {cols.map(([s, label]) => {
-          const list = d.orders.filter((o) => o.status === s && (station === "All" || o.station === station) && (d.outlet === "all" || o.outlet === d.outlet));
-          return (
-            <div key={s} className="card p-4 min-h-[260px]" data-testid={`kds-col-${s}`}>
-              <div className="flex items-center justify-between mb-3"><p className="text-xs uppercase tracking-[0.18em] font-semibold">{label}</p><span className="text-xs muted num">{list.length}</span></div>
-              <div className="space-y-2">
-                <AnimatePresence>
-                  {list.map((o) => (
-                    <motion.button layout key={o.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => d.advanceOrder(o.id)} className="w-full text-left card-2 p-3 hover:border-[var(--line-gold)] transition-colors" data-testid={`kds-card-${o.id}`}>
-                      <div className="flex justify-between text-xs"><span className="text-[var(--gold-2)]">{o.channel}</span><span className="muted">{o.time}</span></div>
-                      <p className="text-sm font-semibold num mt-1">#{o.id} <span className="muted font-normal">· {o.station}</span></p>
-                      <ul className="mt-1 text-xs text-[var(--text-2)]">{o.items.map(([n, q]) => <li key={n}>{q}× {n}</li>)}</ul>
-                    </motion.button>
-                  ))}
-                </AnimatePresence>
-              </div>
-            </div>
-          );
-        })}
-      </div>
     </>
   );
 };

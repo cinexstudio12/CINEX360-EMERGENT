@@ -5,6 +5,7 @@ import { useDemo } from "../DemoContext";
 import { Modal, Panel, Pill, Seg, DemoTag, Table, statusTone } from "../ui";
 import { imgUrl, TABLES } from "@/data/demo";
 import { paymentsService, posService, reservationsService, fmt } from "@/services";
+import { TablesFloor as Tables } from "./TablesFloor";
 
 export default function PosModule() {
   const d = useDemo();
@@ -141,41 +142,6 @@ const Pos = () => {
   );
 };
 const Row = ({ k, v }) => <div className="flex justify-between text-[var(--text-2)]"><span>{k}</span><span className="num">{v}</span></div>;
-
-const Tables = () => {
-  const d = useDemo();
-  const [tables, setTables] = useState(TABLES);
-  const [sel, setSel] = useState(null);
-  const tone = { Available: "ok", Occupied: "err", Reserved: "warn", Billing: "warn" };
-  const update = (id, patch, msg) => { setTables((ts) => ts.map((t) => (t.id === id ? { ...t, ...patch } : t))); setSel(null); d.notify(msg); };
-  return (
-    <>
-      <div className="flex flex-wrap gap-3 text-xs">{Object.entries(tone).map(([k, t]) => <Pill key={k} tone={t}>{k} · {tables.filter((x) => x.status === k).length}</Pill>)}</div>
-      <div className="card p-6 grid grid-cols-3 sm:grid-cols-5 gap-4" data-testid="floor-plan">
-        {tables.map((t) => (
-          <button key={t.id} onClick={() => setSel(t)} className={`aspect-square rounded-2xl border-2 grid place-items-center text-center transition-transform hover:scale-[1.03] ${{ Available: "border-[rgba(111,207,151,0.4)]", Occupied: "border-[var(--gold)] bg-[var(--gold)]/10", Reserved: "border-[rgba(242,184,75,0.5)] border-dashed", Billing: "border-white/40" }[t.status]}`} data-testid={`table-${t.id}`}>
-            <div><p className="font-bold">{t.id}</p><p className="text-[10px] muted">{t.seats} seats</p><p className="text-[10px] mt-1">{t.status}</p></div>
-          </button>
-        ))}
-      </div>
-      <Modal open={!!sel} onClose={() => setSel(null)} title={sel ? `Table ${sel.id}` : ""} testId="table-modal">
-        {sel && (
-          <div className="space-y-4 text-sm">
-            <div className="flex items-center gap-2"><Pill tone={tone[sel.status]}>{sel.status}</Pill><span className="muted">{sel.seats} seats</span></div>
-            <div className="grid grid-cols-2 gap-3">{[["Guests", sel.guests ?? "—"], ["Time seated", sel.since ?? "—"], ["Order", sel.order ?? "—"], ["Bill", sel.bill ? fmt.money(sel.bill, 2) : "—"]].map(([k, v]) => <div key={k} className="card-2 p-3"><p className="text-[10px] uppercase tracking-wider muted">{k}</p><p className="font-semibold num mt-1">{v}</p></div>)}</div>
-            {sel.note && <p className="text-xs text-[var(--text-2)]">Notes: {sel.note}</p>}
-            <div className="grid grid-cols-2 gap-2 pt-2">
-              {sel.status === "Available" && <><button className="btn-gold btn-sm" onClick={() => update(sel.id, { status: "Occupied", guests: 2, since: "0 min", bill: 0 }, `${sel.id} seated`)} data-testid="table-seat-btn">Seat guests</button><button className="btn-ghost btn-sm" onClick={() => update(sel.id, { status: "Reserved", note: "Walk-in hold" }, `${sel.id} reserved`)} data-testid="table-reserve-btn">Reserve</button></>}
-              {sel.status === "Occupied" && <><button className="btn-gold btn-sm" onClick={() => update(sel.id, { status: "Billing" }, `${sel.id} bill requested`)} data-testid="table-bill-btn">Request bill</button><button className="btn-ghost btn-sm" onClick={() => update(sel.id, { status: "Available", guests: undefined, since: undefined, bill: undefined, order: undefined }, `${sel.id} moved to ${tables.find((t) => t.status === "Available")?.id || "another table"}`)} data-testid="table-move-btn">Move table</button><button className="btn-ghost btn-sm col-span-2" onClick={() => update(sel.id, { seats: sel.seats + 2 }, `${sel.id} merged with adjacent table`)} data-testid="table-merge-btn">Merge table</button></>}
-              {sel.status === "Billing" && <button className="btn-gold btn-sm col-span-2" onClick={() => update(sel.id, { status: "Available", guests: undefined, since: undefined, bill: undefined, order: undefined }, `${sel.id} checked out`)} data-testid="table-checkout-btn">Checkout</button>}
-              {sel.status === "Reserved" && <><button className="btn-gold btn-sm" onClick={() => update(sel.id, { status: "Occupied", guests: sel.guests || 2, since: "0 min", bill: 0 }, `${sel.id} guests arrived`)} data-testid="table-arrive-btn">Guests arrived</button><button className="btn-ghost btn-sm" onClick={() => update(sel.id, { status: "Available", note: undefined }, `${sel.id} reservation released`)} data-testid="table-release-btn">Release</button></>}
-            </div>
-          </div>
-        )}
-      </Modal>
-    </>
-  );
-};
 
 const Reservations = () => {
   const d = useDemo();

@@ -38,15 +38,15 @@ export const MaskedLines = ({ lines, className = "", delay = 0 }) => {
 
 export const Logo = ({ className = "", size = 26 }) => (
   <span className={`inline-flex items-center gap-2.5 ${className}`}>
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <circle cx="32" cy="32" r="17" fill="none" stroke="#D4AF37" strokeWidth="5" />
-      <circle cx="32" cy="32" r="5" fill="#E5C76B" />
-      <path d="M32 15 L32 6" stroke="#F2DA8A" strokeWidth="4" strokeLinecap="round" />
-    </svg>
+    <img src="/logo-mark.jpg" alt="" width={size} height={size} className="rounded-md shrink-0" style={{ width: size, height: size }} />
     <span className="text-[17px] font-extrabold tracking-[-0.02em]">
       Cinex<span className="text-[var(--gold)]">360</span>
     </span>
   </span>
+);
+
+export const LogoLockup = ({ className = "" }) => (
+  <img src="/logo-lockup.jpg" alt="Cinex360" className={`h-auto ${className}`} loading="lazy" />
 );
 
 export const SectionHead = ({ eyebrow, title, lead, align = "left", className = "" }) => (

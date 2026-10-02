@@ -16,11 +16,13 @@ export const DemoProvider = ({ children, initialModule = "home", initialTab = nu
 
   const go = useCallback((m, t = null) => { setModule(m); setTab(t); setAiOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); }, []);
   const advanceOrder = useCallback((id) => setOrders((os) => os.map((o) => (o.id === id ? { ...o, status: ordersService.next(o.status) } : o))), []);
+  const setOrderStatus = useCallback((id, status) => setOrders((os) => os.map((o) => (o.id === id ? { ...o, status } : o))), []);
+  const setOrderStation = useCallback((id, station) => setOrders((os) => os.map((o) => (o.id === id ? { ...o, station } : o))), []);
   const addOrder = useCallback((o) => setOrders((os) => [o, ...os]), []);
   const notify = useCallback((msg) => { setToast(msg); setTimeout(() => setToast(null), 2600); }, []);
 
-  const value = useMemo(() => ({ module, tab, go, setTab, outlet, setOutlet, range, setRange, orders, advanceOrder, addOrder, aiOpen, setAiOpen, aiQuestion, setAiQuestion, collapsed, setCollapsed, toast, notify }),
-    [module, tab, go, outlet, range, orders, advanceOrder, addOrder, aiOpen, aiQuestion, collapsed, toast, notify]);
+  const value = useMemo(() => ({ module, tab, go, setTab, outlet, setOutlet, range, setRange, orders, advanceOrder, setOrderStatus, setOrderStation, addOrder, aiOpen, setAiOpen, aiQuestion, setAiQuestion, collapsed, setCollapsed, toast, notify }),
+    [module, tab, go, outlet, range, orders, advanceOrder, setOrderStatus, setOrderStation, addOrder, aiOpen, aiQuestion, collapsed, toast, notify]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 };
 

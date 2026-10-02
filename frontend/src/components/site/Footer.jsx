@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Logo } from "./primitives";
+import { LogoLockup } from "./primitives";
 import { useLead } from "./LeadModal";
 import { HashLink } from "./Nav";
 
@@ -16,7 +16,7 @@ export const Footer = () => {
     <footer className="border-t border-white/[0.06] bg-[var(--bg)]" data-testid="site-footer">
       <div className="container-x py-16 sm:py-20 grid gap-12 lg:grid-cols-[1.4fr_repeat(4,1fr)_1fr]">
         <div>
-          <Logo />
+          <LogoLockup className="w-44 rounded-lg" />
           <p className="mt-5 text-sm text-[var(--text-2)] max-w-xs leading-relaxed">The growth operating system for F&B. Sell, know, engage and grow from one place.</p>
           <p className="mt-6 tag-demo">Prototype · Demo data</p>
         </div>
