@@ -36,17 +36,15 @@ export const MaskedLines = ({ lines, className = "", delay = 0 }) => {
   );
 };
 
-export const Logo = ({ className = "", size = 26 }) => (
-  <span className={`inline-flex items-center gap-2.5 ${className}`}>
-    <img src="/logo-mark.jpg" alt="" width={size} height={size} className="rounded-md shrink-0" style={{ width: size, height: size }} />
-    <span className="text-[17px] font-extrabold tracking-[-0.02em]">
-      Cinex<span className="text-[var(--gold)]">360</span>
-    </span>
+export const Logo = ({ className = "", size = 26, wordmark = true }) => (
+  <span className={`inline-flex items-center gap-3 ${className}`}>
+    <img src="/logo-cnx.png" alt="CNX" height={size} className="shrink-0 w-auto" style={{ height: size }} />
+    {wordmark && <span className="text-[17px] font-extrabold tracking-[-0.02em] border-l border-white/15 pl-3 leading-none">Cinex<span className="text-[var(--gold)]">360</span></span>}
   </span>
 );
 
 export const LogoLockup = ({ className = "" }) => (
-  <img src="/logo-lockup.jpg" alt="Cinex360" className={`h-auto ${className}`} loading="lazy" />
+  <img src="/logo-cnx-black.png" alt="CNX · Cinex360" className={`h-auto ${className}`} loading="lazy" />
 );
 
 export const SectionHead = ({ eyebrow, title, lead, align = "left", className = "" }) => (
