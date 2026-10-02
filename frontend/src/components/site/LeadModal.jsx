@@ -81,10 +81,10 @@ const LeadModal = ({ type, onClose }) => {
                 <input className="input" placeholder="Business name" value={form.business} onChange={set("business")} data-testid="lead-business-input" />
                 <div className="grid grid-cols-2 gap-3">
                   <select className="input appearance-none" value={form.business_type} onChange={set("business_type")} data-testid="lead-type-select">
-                    {TYPES.map((t) => <option key={t} className="bg-[#111]">{t}</option>)}
+                    {TYPES.map((t) => <option key={t} value={t} className="bg-[#111]">{t}</option>)}
                   </select>
                   <select className="input appearance-none" value={form.outlets} onChange={set("outlets")} data-testid="lead-outlets-select">
-                    {["1", "2–5", "6–20", "20+"].map((t) => <option key={t} className="bg-[#111]">{t} outlet{t === "1" ? "" : "s"}</option>)}
+                    {["1", "2–5", "6–20", "20+"].map((t) => <option key={t} value={t} className="bg-[#111]">{`${t} outlet${t === "1" ? "" : "s"}`}</option>)}
                   </select>
                 </div>
                 {(type === "sales" || type === "contact") && <textarea className="input h-24 py-3 resize-none" placeholder="Anything we should know?" value={form.message} onChange={set("message")} data-testid="lead-message-input" />}

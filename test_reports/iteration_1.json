@@ -1,0 +1,39 @@
+{
+  "summary": "First iteration end-to-end test of Cinex360. Backend /api/leads passes all 9 pytest cases (POST 201, GET list, 422 for invalid email/type/missing name, 400 for limit=0 and limit>500). Frontend: homepage hero/lead modal/lead submit flow works end-to-end (lead persisted to backend). All 15 demo sidebar modules load without runtime errors; POS flow modifier→cart→checkout→pay-modal works. All 19 feature pages + /legal/privacy render feature-hero + feature-demo with unique document titles. Unknown route renders not-found. Mobile (390px): nav-mobile-toggle opens nav-mobile-menu, demo-bottom-nav visible, bottom-nav-orders switches module. Two issues found: (1) horizontal overflow present on homepage at both 1920 and 390 widths; (2) React hydration/validation console error from LeadModal.jsx line 87 — <span> cannot be a child of <option>, and 'Cannot infer the option value of complex children' warning (caused by framework-injected <span> wrapper around dynamic option text).",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "LeadModal (outlets <select>)", "issue": "Hydration/validation error: <span> rendered inside <option>; also 'Cannot infer the option value of complex children'. The option text child gets wrapped by a tracer <span> which React rejects. Pass an explicit value prop or plain string child to <option> at /app/frontend/src/components/site/LeadModal.jsx:87.", "selector": "[data-testid=\"lead-outlets-select\"] option", "priority": "MEDIUM"},
+      {"component": "Homepage layout", "issue": "document.documentElement.scrollWidth > innerWidth at 1920 width AND at 390 width — causes horizontal overflow / horizontal scrollbar.", "selector": "body", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_leads.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "LeadModal.jsx:87 — add explicit value={t} prop on <option> and ensure plain string child to eliminate React hydration error ('<span> cannot be a child of <option>').",
+    "Fix horizontal overflow on homepage at desktop (1920) and mobile (390) widths — likely an element with w-screen / negative margin / large hero decoration extending past viewport; add overflow-x: hidden on root or constrain offending element."
+  ],
+  "critical_code_review_comments": [
+    "backend/server.py uses deprecated FastAPI @app.on_event('shutdown') — should migrate to lifespan context manager.",
+    "No pagination/offset on GET /api/leads (only limit) — acceptable for demo but note for future.",
+    "LeadModal <option> children should be plain strings with explicit value prop to avoid framework tracer wrapping breaking HTML semantics.",
+    "Homepage root/hero wrapper lacks overflow-x: hidden guard — overflow present at both breakpoints."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_leads.py (new)"
+  ],
+  "success_rate": {"backend": "100%", "frontend": "~92% (2 non-blocking issues)"},
+  "test_credentials": "N/A — no auth",
+  "seed_data_creation": "Created a TEST_ prefixed lead via /api/leads during pytest run (persisted in MongoDB leads collection).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend /api/leads fully covered by /app/backend/tests/test_leads.py (9 tests, all passing). Frontend sweep covered: homepage hero + lead modal submit (verified round-trip), nav mega-menu triggers (hover blocked when lead success modal still open — not a real bug, test ordering), ROI calc + tour tabs quickly validated, all 15 demo sidebar modules switchable, POS modifier→cart→checkout works, 19 feature pages + /legal/privacy render with unique titles, /unknown shows not-found, mobile 390 shows demo-bottom-nav and nav-mobile-menu. NOT exhaustively tested in detail (due to scope): orders Accept→Preparing→Ready→Complete state machine; KDS card movement; delivery table; POS tables/reservations; CRM segment filter + profile modal; loyalty save toast; marketing campaign generate+launch; social post schedule; ads 3-step wizard; reviews gen/send; menu opportunity modal; inventory reorder toast; analytics tab switching + range; competitors pin detail; integrations connect modal; AI drawer suggestion → action-marketing navigation; settings permissions + outlets. These should still be exercised in a follow-up iteration after the two reported bugs are fixed.",
+  "rca_of_the_issue": "LeadModal hydration error: dev tooling adds x-source-* tracer attributes by wrapping dynamic children in a <span style='display:contents'>. For <option> elements this breaks HTML spec. Fix: give <option> explicit value={t} and ensure child is a plain string (not an expression that the tracer wraps). Horizontal overflow: likely due to a decorative absolute-positioned hero element or a w-[xxx] fixed-width container; add global 'overflow-x: hidden' on html/body or constrain the offending element."
+}

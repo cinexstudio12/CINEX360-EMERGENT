@@ -33,7 +33,7 @@ export const StorySection = () => {
   const logoScale = useTransform(p, [0, 1], [0.6, 1]);
 
   return (
-    <section ref={ref} className="section relative" id="story" data-testid="story-section">
+    <section ref={ref} className="section relative overflow-hidden" id="story" data-testid="story-section">
       <div className="container-x">
         <div className="relative h-[420px] sm:h-[520px] grid place-items-center">
           <motion.div style={{ opacity: reduce ? 1 : titleOp }} className="absolute top-0 left-0 right-0 text-center z-10">
