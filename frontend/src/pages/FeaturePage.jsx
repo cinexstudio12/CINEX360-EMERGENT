@@ -14,7 +14,6 @@ const DemoShell = lazy(() => import("@/demo/DemoShell").then((m) => ({ default: 
 export default function FeaturePage() {
   const { pathname } = useLocation();
   const p = FEATURE_PAGES[pathname];
-  const { open } = useLead();
   useSeo(`${p.seo} | Cinex360`, `${p.solution} ${p.result}`);
   const sol = p.solution_id ? SOLUTIONS.find((s) => s.id === p.solution_id) : null;
 
@@ -34,8 +33,7 @@ export default function FeaturePage() {
           </div>
           {sol && <Reveal delay={0.2} className="mt-10 flex flex-wrap gap-2">{sol.caps.map((c) => <span key={c} className="px-4 py-2 rounded-full border border-[var(--line-gold)] text-sm">{c}</span>)}</Reveal>}
           <Reveal delay={0.25} className="mt-10 flex flex-wrap gap-3">
-            <button className="btn-gold btn-lg" onClick={() => open("demo")} data-testid="feature-book-demo-btn">Book Demo</button>
-            <Link to={`/demo?m=${p.module}${p.tab ? `&t=${p.tab}` : ""}`} className="btn-ghost btn-lg" data-testid="feature-open-demo-btn">Open in full demo <ArrowRight size={18} /></Link>
+            <Link to={`/demo?m=${p.module}${p.tab ? `&t=${p.tab}` : ""}`} className="btn-gold btn-lg" data-testid="feature-view-demo-btn">View Demo <ArrowRight size={18} /></Link>
           </Reveal>
         </section>
         <section className="container-x pb-24" data-testid="feature-demo">
@@ -49,9 +47,15 @@ export default function FeaturePage() {
   );
 }
 
+export function WorkspacePage() {
+  const [sp] = useSearchParams();
+  useSeo("Workspace | Cinex360", "Your Cinex360 workspace.");
+  return <Suspense fallback={<div className="min-h-screen bg-[var(--bg)]" />}><DemoShell workspace initialModule={sp.get("m") || "home"} initialTab={sp.get("t") || null} /></Suspense>;
+}
+
 export function DemoPage() {
   const [sp] = useSearchParams();
-  useSeo("Interactive Demo | Cinex360", "Click through the Cinex360 workspace: orders, POS, customers, marketing, ads, analytics and Cinex AI on demo data.");
+  useSeo("Interactive Demo | Cinex360", "Click through the Cinex360 workspace: orders, customers, marketing, ads, analytics and Cinex AI on demo data.");
   return <Suspense fallback={<div className="min-h-screen grid place-items-center text-sm muted">Loading demo…</div>}><DemoShell initialModule={sp.get("m") || "home"} initialTab={sp.get("t") || null} /></Suspense>;
 }
 

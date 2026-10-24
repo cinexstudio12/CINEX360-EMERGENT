@@ -4,7 +4,7 @@ import { useLead } from "./LeadModal";
 import { HashLink } from "./Nav";
 
 const COLS = [
-  { title: "Product", links: [["POS", "/pos"], ["Orders", "/orders"], ["CRM", "/crm"], ["Marketing", "/marketing"], ["Analytics", "/analytics"], ["AI", "/ai"], ["Delivery", "/delivery"], ["Inventory", "/inventory"]] },
+  { title: "Product", links: [["Orders", "/orders"], ["CRM", "/crm"], ["Marketing", "/marketing"], ["Analytics", "/analytics"], ["AI", "/ai"], ["Delivery", "/delivery"], ["Inventory", "/inventory"]] },
   { title: "Solutions", links: [["Restaurants", "/restaurants"], ["Cafés", "/cafes"], ["Cloud Kitchens", "/cloud-kitchens"], ["Multi-outlet", "/multi-outlet"]] },
   { title: "Integrations", links: [["Integration Center", "/integrations"], ["Delivery platforms", "/delivery"], ["Advertising", "/ads"], ["Reviews", "/reviews"]] },
   { title: "Resources", links: [["Guides", "/#resources"], ["Blog", "/#resources"], ["Help", "/#resources"], ["Interactive demo", "/demo"]] },
@@ -30,7 +30,8 @@ export const Footer = () => {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white mb-4">Company</p>
           <ul className="space-y-2.5 text-sm text-[var(--text-3)]">
             <li><button onClick={() => open("sales")} className="hover:text-white" data-testid="footer-contact-btn">Contact</button></li>
-            <li><button onClick={() => open("early_access")} className="hover:text-white">Early access</button></li>
+            <li><Link to="/signup" className="hover:text-white">Sign up</Link></li>
+            <li><Link to="/login" className="hover:text-white">Log in</Link></li>
             <li><Link to="/legal/privacy" className="hover:text-white">Privacy</Link></li>
             <li><Link to="/legal/terms" className="hover:text-white">Terms</Link></li>
             <li><Link to="/legal/security" className="hover:text-white">Security</Link></li>

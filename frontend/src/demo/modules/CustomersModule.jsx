@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useDemo } from "../DemoContext";
 import { Kpi, Modal, Panel, Pill, Seg, DemoTag, Table, statusTone } from "../ui";
 import { customerService, fmt } from "@/services";
+import { LiveCrm } from "./CustomersLive";
 
 export default function CustomersModule() {
   const d = useDemo();
@@ -10,9 +11,11 @@ export default function CustomersModule() {
     <div className="space-y-6" data-testid="customers-module">
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div><h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">{tab === "loyalty" ? "Loyalty" : "Customers"}</h1><p className="text-sm muted mt-1">Know who your best customers are.</p></div>
-        <Seg options={[["crm", "CRM"], ["loyalty", "Loyalty"]]} value={tab} onChange={d.setTab} testId="customers-tab" />
+        <div className="flex items-center gap-3">
+          {!d.workspace && <Seg options={[["crm", "CRM"], ["loyalty", "Loyalty"]]} value={tab} onChange={d.setTab} testId="customers-tab" />}
+        </div>
       </div>
-      {tab === "crm" ? <Crm /> : <Loyalty />}
+      {d.workspace ? <LiveCrm /> : tab === "crm" ? <Crm /> : <Loyalty />}
     </div>
   );
 }
@@ -40,7 +43,7 @@ const Crm = () => {
               <div className="flex items-center gap-2"><Pill tone={statusTone(sel.segment)}>{sel.segment}</Pill><span className="muted text-xs">{sel.channel} preferred</span></div>
               <div className="grid grid-cols-2 gap-2">{[["Visits", sel.visits], ["Lifetime Spend", fmt.money(sel.spend)], ["Average Order", fmt.money(sel.aov)], ["Loyalty points", sel.points], ["Favourite", sel.fav], ["Last Visit", sel.lastVisit]].map(([k, v]) => <div key={k} className="card-2 p-3"><p className="text-[10px] uppercase tracking-wider muted">{k}</p><p className="font-semibold num mt-1 text-sm">{v}</p></div>)}</div>
               <div className="text-xs text-[var(--text-2)] space-y-1"><p>{sel.phone}</p><p>{sel.email}</p><p>Last campaign: {sel.campaign}</p></div>
-              <div className="flex gap-2"><button className="btn-gold btn-sm" onClick={() => d.go("marketing")} data-testid="customer-send-offer-btn">Send offer</button><button className="btn-ghost btn-sm" onClick={() => d.go("pos", "reservations")}>Reserve table</button></div>
+              <div className="flex gap-2"><button className="btn-gold btn-sm" onClick={() => d.go("marketing")} data-testid="customer-send-offer-btn">Send offer</button></div>
             </div>
             <div><p className="text-xs uppercase tracking-wider muted mb-3">Timeline</p>
               <ol className="relative border-l border-white/10 pl-5 space-y-4">{customerService.timeline().map((t, i) => <li key={i} className="relative"><span className={`absolute -left-[26px] top-1 h-3 w-3 rounded-full border-2 ${/Campaign|Reward/.test(t.type) ? "border-[var(--gold)] bg-[var(--gold)]" : "border-white/30 bg-[var(--bg-2)]"}`} /><p className="font-medium">{t.type}{t.amount && <span className="muted font-normal"> · {fmt.money(t.amount, 2)}</span>}</p><p className="text-xs text-[var(--text-3)]">{t.text}</p><p className="text-[11px] muted">{t.when}</p></li>)}</ol>
@@ -74,7 +77,7 @@ const Loyalty = () => {
         </Panel>
         <Panel title="Preview" sub="What members see">
           <div className="rounded-2xl border border-[var(--line-gold)] p-6 bg-[radial-gradient(ellipse_at_top_left,rgba(212,175,55,0.12),transparent_60%)]">
-            <p className="eyebrow">Sora Kitchen Rewards</p>
+            <p className="eyebrow">{d.business} Rewards</p>
             <p className="mt-6 text-3xl font-extrabold num">{type === "Points" ? `Spend S$1 = ${rate} point${rate === 1 ? "" : "s"}` : type === "Visits" ? `${rate} visits = reward` : `${rate}% cashback`}</p>
             <p className="mt-2 text-sm text-[var(--text-2)] num">{type === "Points" ? `${reward} points = S$5 reward` : `Reward worth ${fmt.money(reward)}`}</p>
             <div className="mt-6 flex flex-wrap gap-2">{Object.entries(extras).filter(([, v]) => v).map(([k]) => <Pill key={k} tone="gold">{k}</Pill>)}</div>

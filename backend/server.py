@@ -1,23 +1,29 @@
-from fastapi import FastAPI, APIRouter, HTTPException
-from dotenv import load_dotenv
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, APIRouter, Depends, HTTPException
 from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 import os
 import logging
-from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict, EmailStr
 from typing import List, Optional, Literal
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 
-ROOT_DIR = Path(__file__).parent
-load_dotenv(ROOT_DIR / '.env')
+from db import engine, get_session
+import models
+import auth
+import crm
+import pos
 
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
 
-app = FastAPI(title="Cinex360 API")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    yield
+    await engine.dispose()
+
+
+app = FastAPI(title="Cinex360 API", lifespan=lifespan)
 api_router = APIRouter(prefix="/api")
 
 LeadType = Literal["demo", "early_access", "get_started", "sales", "contact"]
@@ -35,9 +41,9 @@ class LeadCreate(BaseModel):
 
 
 class Lead(LeadCreate):
-    model_config = ConfigDict(extra="ignore")
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    created_at: datetime
 
 
 @api_router.get("/")
@@ -46,20 +52,27 @@ async def root():
 
 
 @api_router.post("/leads", response_model=Lead, status_code=201)
-async def create_lead(payload: LeadCreate):
-    lead = Lead(**payload.model_dump())
-    await db.leads.insert_one(lead.model_dump())
+async def create_lead(payload: LeadCreate, session: AsyncSession = Depends(get_session)):
+    lead = models.Lead(**payload.model_dump())
+    session.add(lead)
+    await session.commit()
+    await session.refresh(lead)
     return lead
 
 
 @api_router.get("/leads", response_model=List[Lead])
-async def list_leads(limit: int = 100):
+async def list_leads(limit: int = 100, session: AsyncSession = Depends(get_session)):
     if limit < 1 or limit > 500:
         raise HTTPException(status_code=400, detail="limit must be 1-500")
-    docs = await db.leads.find({}, {"_id": 0}).sort("created_at", -1).to_list(limit)
-    return docs
+    result = await session.scalars(
+        select(models.Lead).order_by(models.Lead.created_at.desc()).limit(limit)
+    )
+    return result.all()
 
 
+api_router.include_router(auth.router)
+api_router.include_router(crm.router)
+api_router.include_router(pos.router)
 app.include_router(api_router)
 
 app.add_middleware(
@@ -72,8 +85,3 @@ app.add_middleware(
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
-
-
-@app.on_event("shutdown")
-async def shutdown_db_client():
-    client.close()

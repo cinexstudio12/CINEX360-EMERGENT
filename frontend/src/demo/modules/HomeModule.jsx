@@ -14,7 +14,7 @@ export default function HomeModule() {
   return (
     <div className="space-y-6" data-testid="home-module">
       <div className="flex items-end justify-between gap-4 flex-wrap">
-        <div><h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">Good morning, Sarah</h1><p className="text-sm muted mt-1">Here's how Sora Kitchen is doing.</p></div>
+        <div><h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight" data-testid="home-greeting">{d.greeting}</h1><p className="text-sm muted mt-1">Here's how {d.business} is doing.</p></div>
         <DemoTag />
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

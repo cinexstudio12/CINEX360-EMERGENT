@@ -7,18 +7,14 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const LeadCtx = createContext(null);
 
 const COPY = {
-  demo: { title: "Book a demo", sub: "A 30-minute walkthrough of Cinex360 tailored to your business.", cta: "Book Demo" },
-  early_access: { title: "Join early access", sub: "Be among the first F&B brands to run on Cinex360. Pricing shared before launch.", cta: "Join Early Access" },
-  get_started: { title: "Get started", sub: "Tell us a little about your business and we'll set up your workspace.", cta: "Get Started" },
   sales: { title: "Talk to sales", sub: "Multi-outlet, franchise or group? Let's talk about your setup.", cta: "Talk to Sales" },
   contact: { title: "Contact us", sub: "Questions about security, data or partnerships — we'll reply within one business day.", cta: "Send" },
-  login: { title: "Cinex360 is in early access", sub: "Accounts are being onboarded gradually. Explore the interactive demo now, or join early access.", cta: null },
 };
 const TYPES = ["Restaurant", "Café", "Bar", "Bakery", "QSR", "Cloud Kitchen", "Dessert / Beverage", "Restaurant Group", "Franchise"];
 
 export const LeadProvider = ({ children }) => {
   const [type, setType] = useState(null);
-  const open = useCallback((t = "demo") => setType(t), []);
+  const open = useCallback((t = "contact") => setType(t), []);
   const close = useCallback(() => setType(null), []);
   const value = useMemo(() => ({ open, close, type }), [open, close, type]);
   return (
@@ -32,7 +28,6 @@ export const useLead = () => useContext(LeadCtx);
 
 const LeadModal = ({ type, onClose }) => {
   const c = COPY[type];
-  const { open } = useContext(LeadCtx);
   const nav = useNavigate();
   const loc = useLocation();
   const [form, setForm] = useState({ name: "", email: "", business: "", business_type: "Restaurant", outlets: "1", message: "" });
@@ -69,13 +64,7 @@ const LeadModal = ({ type, onClose }) => {
             <p className="eyebrow mb-3">Cinex360</p>
             <h3 className="h3">{c.title}</h3>
             <p className="text-sm text-[var(--text-2)] mt-2 leading-relaxed">{c.sub}</p>
-            {type === "login" ? (
-              <div className="mt-7 flex flex-col gap-3">
-                <button className="btn-gold btn-md" onClick={() => { onClose(); nav("/demo"); }} data-testid="login-demo-btn">Open interactive demo</button>
-                <button className="btn-ghost btn-md" onClick={() => open("early_access")} data-testid="login-early-access-btn">Join early access</button>
-              </div>
-            ) : (
-              <form onSubmit={submit} className="mt-7 flex flex-col gap-3" data-testid="lead-form">
+            <form onSubmit={submit} className="mt-7 flex flex-col gap-3" data-testid="lead-form">
                 <input className="input" placeholder="Your name" required value={form.name} onChange={set("name")} data-testid="lead-name-input" />
                 <input className="input" type="email" placeholder="Work email" required value={form.email} onChange={set("email")} data-testid="lead-email-input" />
                 <input className="input" placeholder="Business name" value={form.business} onChange={set("business")} data-testid="lead-business-input" />
@@ -91,8 +80,7 @@ const LeadModal = ({ type, onClose }) => {
                 {err && <p className="text-xs text-[var(--err)]" data-testid="lead-error">{err}</p>}
                 <button className="btn-gold btn-md mt-2" disabled={state === "loading"} data-testid="lead-submit-btn">{state === "loading" ? "Sending…" : c.cta}</button>
                 <p className="text-[11px] muted text-center">No spam. We only use this to contact you about Cinex360.</p>
-              </form>
-            )}
+            </form>
           </>
         )}
       </div>

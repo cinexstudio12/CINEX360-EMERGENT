@@ -47,14 +47,6 @@ export const analyticsService = {
   actions() { return D.ACTIONS; },
 };
 
-export const posService = {
-  menu() { return D.MENU; },
-  categories() { return ["Popular", "Mains", "Drinks", "Desserts", "Sides"]; },
-  byCategory(cat) { return cat === "Popular" ? D.POPULAR_IDS.map((id) => D.MENU.find((m) => m.id === id)) : D.MENU.filter((m) => m.cat === cat); },
-  tables() { return D.TABLES; },
-  async pay() { return new Promise((r) => setTimeout(() => r({ ok: true, ref: `PAY-${Math.floor(1000 + Math.random() * 9000)}` }), 1400)); },
-};
-
 export const ordersService = {
   list(outletId = "all") { return D.ORDERS.filter((o) => outletId === "all" || o.outlet === outletId); },
   next(status) { return { new: "preparing", preparing: "ready", ready: "completed" }[status] || status; },
@@ -132,14 +124,12 @@ export const menuService = {
 };
 
 export const inventoryService = { list() { return D.INVENTORY; } };
-export const reservationsService = { list() { return D.RESERVATIONS; } };
 export const staffService = { list() { return D.STAFF; }, permissions() { return D.PERMISSIONS; }, rolePerms() { return D.ROLE_PERMS; } };
 export const competitorService = {
   list() { return D.COMPETITORS; },
   opportunity() { return "Three nearby competitors are promoting weekday lunch offers. Your weekday 2–5 PM traffic is below your weekly average."; },
 };
 export const integrationsService = { categories() { return D.INTEGRATIONS; }, desc(cat) { return D.INTEGRATION_DESC[cat]; } };
-export const paymentsService = { methods() { return ["Cash", "Card", "PayNow", "Wallet"]; } };
 export const accountingService = { summary() { return { sales: 8420, cogs: 2780, labour: 1960, rent: 890, other: 600, profit: 2190 }; } };
 
 export const aiService = {

@@ -1,7 +1,7 @@
 import { useRef } from "react";
+import { Link } from "react-router-dom";
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { Reveal, SectionHead, Logo } from "./primitives";
-import { useLead } from "./LeadModal";
 import { INTEGRATION_LOGOS } from "@/data/site";
 
 export const ConnectivityStrip = () => (
@@ -67,7 +67,7 @@ const FloatingCard = ({ label, p, sx, sy, reduce }) => {
 };
 
 const LOOP = [
-  ["Sell", "Capture orders from every channel.", "POS, QR, website, delivery platforms and walk-ins — every sale becomes data."],
+  ["Sell", "Capture orders from every channel.", "Your existing POS, QR, website, delivery platforms and walk-ins — every sale becomes data."],
   ["Know", "Understand customers, menu, marketing and performance.", "Who returns, what sells, which channel is profitable, what the market is doing."],
   ["Engage", "Reach customers through ads, social, WhatsApp and email.", "Target the right segment with the right offer, then measure revenue — not clicks."],
   ["Grow", "Use AI-powered recommendations to act on revenue opportunities.", "Cinex360 tells you what to do today, and lets you launch it in one click."],
@@ -157,7 +157,6 @@ export const Resources = () => (
 );
 
 export const FinalCta = () => {
-  const { open } = useLead();
   return (
     <section className="section relative overflow-hidden grain" data-testid="final-cta-section">
       <div className="absolute inset-0 pointer-events-none" aria-hidden><div className="absolute left-1/2 bottom-[-30%] h-[60vh] w-[80vw] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(212,175,55,0.12),transparent_60%)]" /></div>
@@ -165,8 +164,8 @@ export const FinalCta = () => {
         <Reveal><h2 className="h2 max-w-4xl mx-auto">Your restaurant already creates the data. <span className="gold-text">Cinex360 helps you use it.</span></h2></Reveal>
         <Reveal delay={0.1}><p className="lead mt-8 max-w-2xl mx-auto">Connect your sales, customers, marketing and operations—and turn them into clearer decisions and more growth opportunities.</p></Reveal>
         <Reveal delay={0.15} className="mt-10 flex flex-col sm:flex-row gap-3 justify-center">
-          <button className="btn-gold btn-lg" onClick={() => open("early_access")} data-testid="final-early-access-btn">Join Early Access</button>
-          <button className="btn-ghost btn-lg" onClick={() => open("demo")} data-testid="final-book-demo-btn">Book Demo</button>
+          <Link to="/signup" className="btn-gold btn-lg" data-testid="final-signup-btn">Sign up free</Link>
+          <Link to="/demo" className="btn-ghost btn-lg" data-testid="final-view-demo-btn">View Demo</Link>
         </Reveal>
       </div>
     </section>

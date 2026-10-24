@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
 import { ArrowRight, Check } from "lucide-react";
 import { MaskedLines } from "./primitives";
-import { useLead } from "./LeadModal";
 
 const SOURCES = ["Walk-in", "GrabFood", "foodpanda", "Swiggy", "Zomato", "Website", "QR Order"];
 const CASCADE = ["Order received", "Customer profile updated", "Revenue updated", "Inventory updated", "Marketing intelligence updated"];
@@ -18,7 +17,6 @@ const FEED = [
 ];
 
 export const Hero = () => {
-  const { open } = useLead();
   return (
     <section className="relative min-h-screen flex flex-col justify-center pt-28 pb-16 overflow-hidden grain" data-testid="hero-section">
       <div className="absolute inset-0 pointer-events-none" aria-hidden>
@@ -35,7 +33,7 @@ export const Hero = () => {
             Orders, customers, marketing and operations connected in one intelligent platform.
           </motion.p>
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.75, duration: 0.7 }} className="mt-10 flex flex-col sm:flex-row gap-3">
-            <button className="btn-gold btn-lg" onClick={() => open("early_access")} data-testid="hero-start-free-btn">Start Free</button>
+            <Link to="/signup" className="btn-gold btn-lg" data-testid="hero-start-free-btn">Start Free</Link>
             <Link to="/demo" className="btn-ghost btn-lg" data-testid="hero-see-demo-btn">See Cinex360 in Action <ArrowRight size={18} /></Link>
           </motion.div>
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1 }} className="mt-8 text-xs muted max-w-md leading-relaxed">

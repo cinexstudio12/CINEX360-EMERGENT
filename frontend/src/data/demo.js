@@ -63,7 +63,6 @@ export const MENU = [
   { id: "m12", name: "Tiramisu", price: 10.9, cat: "Desserts", cost: 3.9, qty30: 88, rating: 4.2, img: "photo-1571877227200-a0d98ea607e9", mods: ["Extra cocoa"] },
 ];
 export const POPULAR_IDS = ["m1", "m6", "m8", "m3", "m11", "m9"];
-export const imgUrl = (id, w = 400) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`;
 
 export const ORDERS = [
   { id: "GF-2381", channel: "GrabFood", items: [["Truffle Burger", 2], ["Truffle Fries", 1]], total: 34.8, status: "new", time: "2 min ago", outlet: "orchard", station: "Kitchen" },
@@ -157,29 +156,6 @@ export const INVENTORY = [
   { name: "Oat milk", stock: "26 L", usage: "9 L / day", cost: 3.9, reorder: 12, supplier: "Barista Supply", status: "OK" },
   { name: "Cream cheese", stock: "9 kg", usage: "2.5 kg / day", cost: 11, reorder: 8, supplier: "Dairy Direct", status: "Low Stock" },
   { name: "Chicken thigh", stock: "34 kg", usage: "12 kg / day", cost: 7.8, reorder: 20, supplier: "Prime Meats SG", status: "OK" },
-];
-
-export const TABLES = [
-  { id: "T1", seats: 2, status: "Occupied", guests: 2, since: "48 min", bill: 61.2, order: "DI-1042" },
-  { id: "T2", seats: 4, status: "Occupied", guests: 3, since: "22 min", bill: 25.3, order: "QR-3310" },
-  { id: "T3", seats: 4, status: "Available" },
-  { id: "T4", seats: 6, status: "Occupied", guests: 5, since: "10 min", bill: 67.6, order: "DI-1044" },
-  { id: "T5", seats: 2, status: "Reserved", guests: 2, note: "7:30 PM · Mei Ling" },
-  { id: "T6", seats: 4, status: "Billing", guests: 4, since: "71 min", bill: 148.4, order: "DI-1041" },
-  { id: "T7", seats: 8, status: "Available" },
-  { id: "T8", seats: 2, status: "Available" },
-  { id: "T9", seats: 4, status: "Reserved", guests: 4, note: "8:00 PM · Birthday" },
-  { id: "T10", seats: 6, status: "Available" },
-];
-
-export const RESERVATIONS = [
-  { id: "rs1", time: "12:00", customer: "Priya Nair", party: 2, table: "T1", status: "Seated", notes: "Window seat" },
-  { id: "rs2", time: "12:30", customer: "Daniel Wong", party: 4, table: "T3", status: "Arrived", notes: "" },
-  { id: "rs3", time: "13:00", customer: "Ravi Kumar", party: 3, table: "T2", status: "Confirmed", notes: "Allergic to nuts" },
-  { id: "rs4", time: "19:30", customer: "Mei Ling Chua", party: 2, table: "T5", status: "Confirmed", notes: "Anniversary" },
-  { id: "rs5", time: "20:00", customer: "Aisha Rahman", party: 4, table: "T9", status: "Confirmed", notes: "Birthday cake" },
-  { id: "rs6", time: "20:30", customer: "Kevin Ong", party: 2, table: "—", status: "Cancelled", notes: "" },
-  { id: "rs7", time: "Yesterday 19:00", customer: "Walk-in hold", party: 6, table: "T7", status: "No-show", notes: "" },
 ];
 
 export const STAFF = [

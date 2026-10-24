@@ -11,7 +11,7 @@ const TOUR = [
   { k: "Orders", title: "Every order. One screen.", body: "Dine-in, QR, website and every delivery platform arrive in one queue with one workflow.", rows: [["GrabFood #GF-2381", "2× Truffle Burger", "S$34.80", "New"], ["Dine-in T4", "Ribeye, Caesar", "S$67.60", "New"], ["Website #WB-0912", "2× Truffle Pasta", "S$55.70", "Preparing"], ["QR T2", "Wings, 2 drinks", "S$25.30", "Ready"]], module: "orders" },
   { k: "Customers", title: "Know who your best customers are.", body: "Every order builds a profile: visits, spend, favourites and the segment they belong to.", rows: [["Sarah Lim", "VIP · 18 visits", "S$846", "4 days ago"], ["Marcus Tan", "High Spender · 31 visits", "S$1,240", "Yesterday"], ["Daniel Wong", "At Risk · 9 visits", "S$318", "38 days ago"], ["Aisha Rahman", "New · 1 visit", "S$26", "Today"]], module: "customers" },
   { k: "Marketing", title: "Turn customer data into your next sale.", body: "Pick a segment, pick an offer, pick a channel. Then see the revenue each campaign created.", rows: [["20% Comeback Offer", "Inactive 30+ days · WhatsApp", "S$3,920", "Live"], ["Weekend Brunch", "Regulars · Email", "S$6,480", "Live"], ["VIP Tasting Night", "VIP · WhatsApp", "S$4,120", "Done"], ["Birthday Treat", "Birthday month", "S$2,340", "Scheduled"]], module: "marketing" },
-  { k: "Operations", title: "Orders reduce stock automatically.", body: "Inventory, staff, tables and outlets stay in sync with sales — with alerts before problems hit service.", rows: [["Brioche buns", "70 / day", "0 left", "Out of stock"], ["Wagyu patties", "38 / day", "42 pcs", "Low"], ["Avocado", "3 kg / day", "18 kg", "High waste"], ["Oat milk", "9 L / day", "26 L", "OK"]], module: "inventory" },
+  { k: "Operations", title: "Orders reduce stock automatically.", body: "Inventory, staff and outlets stay in sync with sales — with alerts before problems hit service.", rows: [["Brioche buns", "70 / day", "0 left", "Out of stock"], ["Wagyu patties", "38 / day", "42 pcs", "Low"], ["Avocado", "3 kg / day", "18 kg", "High waste"], ["Oat milk", "9 L / day", "26 L", "OK"]], module: "inventory" },
   { k: "Growth", title: "Data → Action.", body: "Cinex360 tells you what to do today, estimates what it's worth and lets you launch it in one click.", rows: [["Bring back 126 customers", "Inactive 30 days", "S$2,800", "Campaign"], ["Promote Truffle Pasta", "74% margin, low visibility", "S$1,900", "Promotion"], ["Reduce avocado waste", "Excess inventory", "S$340", "Inventory"], ["Weekday 2–5 PM", "Below weekly average", "S$1,500", "Offer"]], module: "home" },
 ];
 
@@ -179,21 +179,21 @@ export const RoiCalculator = () => {
   );
 };
 
-const PLANS = [["Starter", "Single outlet. POS, orders, CRM and the essentials to start the loop."], ["Growth", "Marketing, ads, social, reviews and Cinex AI for brands ready to grow."], ["Multi-Outlet", "Executive analytics, permissions and shared customers across locations."]];
+const PLANS = [["Starter", "Single outlet. Orders, CRM, loyalty and the essentials to start the loop."], ["Growth", "Marketing, ads, social, reviews and Cinex AI for brands ready to grow."], ["Multi-Outlet", "Executive analytics, permissions and shared customers across locations."]];
 
 export const Pricing = () => {
   const { open } = useLead();
   return (
     <section className="section bg-[var(--bg-1)] border-y border-white/[0.06]" id="pricing" data-testid="pricing-section">
       <div className="container-x">
-        <SectionHead eyebrow="Pricing" title="Simple plans. Coming soon." align="center" lead="We're finalising pricing with early-access partners. Join the list and you'll see it first." />
+        <SectionHead eyebrow="Pricing" title="Simple plans. Coming soon." align="center" lead="We're finalising pricing with our first partners. Sign up free and you'll see it first." />
         <div className="mt-14 grid md:grid-cols-3 gap-5">
           {PLANS.map(([n, b], i) => (
             <Reveal key={n} delay={i * 0.08} className={`card p-8 flex flex-col ${i === 1 ? "border-[var(--line-gold)]" : ""}`}>
               <div className="flex items-center justify-between"><p className="text-xs font-semibold uppercase tracking-[0.2em]">{n}</p>{i === 1 && <span className="tag-gold">Popular</span>}</div>
               <p className="mt-8 text-2xl font-extrabold">Pricing coming soon</p>
               <p className="mt-4 text-sm text-[var(--text-3)] leading-relaxed flex-1">{b}</p>
-              <button className={`${i === 1 ? "btn-gold" : "btn-ghost"} btn-md mt-8`} onClick={() => open("early_access")} data-testid={`pricing-cta-${n.toLowerCase().replace(/\s|-/g, "")}`}>Join Early Access</button>
+              <Link to="/signup" className={`${i === 1 ? "btn-gold" : "btn-ghost"} btn-md mt-8`} data-testid={`pricing-cta-${n.toLowerCase().replace(/\s|-/g, "")}`}>Sign up</Link>
             </Reveal>
           ))}
         </div>

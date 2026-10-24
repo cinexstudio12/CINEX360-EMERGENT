@@ -38,7 +38,7 @@ export const AiChat = ({ compact = false }) => {
     <div className="flex flex-col gap-4" data-testid="ai-chat">
       {msgs.length === 0 && (
         <div>
-          <p className="text-sm text-[var(--text-2)] leading-relaxed">Ask anything about Sora Kitchen. Answers are simulated from the demo data.</p>
+          <p className="text-sm text-[var(--text-2)] leading-relaxed">Ask anything about {d.business}. Answers are simulated from the demo data.</p>
           <div className={`mt-4 grid gap-2 ${compact ? "" : "sm:grid-cols-2"}`}>
             {aiService.suggestions().map((s) => <button key={s} onClick={() => ask(s)} className="text-left text-sm rounded-xl border border-white/10 px-4 py-3 hover:border-[var(--line-gold)] transition-colors" data-testid="ai-suggestion">{s}</button>)}
           </div>

@@ -1,171 +1,478 @@
-import { useMemo, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { Check, Minus, Plus, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { Camera, Check, FileSpreadsheet, Plug, Trash2, Undo2, Upload } from "lucide-react";
 import { useDemo } from "../DemoContext";
-import { Modal, Panel, Pill, Seg, DemoTag, Table, statusTone } from "../ui";
-import { imgUrl, TABLES } from "@/data/demo";
-import { paymentsService, posService, reservationsService, fmt } from "@/services";
-import { TablesFloor as Tables } from "./TablesFloor";
+import { Panel, Pill, Seg, Empty, Table } from "../ui";
+import { fmt } from "@/services";
+import { api, apiError } from "@/lib/api";
+import { fmtDate, fmtDateTime, todayInBusiness } from "@/lib/time";
+
+// POS data: bring sales in from the restaurant's own POS by CSV export, a photo of a report,
+// or (later) a direct integration. Imported bills become visits on the CRM.
+
+// How sure the importer is about each column match: [pill tone, label]
+const CONFIDENCE = { high: ["ok", "Sure"], medium: ["warn", "Likely"], low: ["warn", "Check"], ai: ["gold", "AI"], saved: ["ok", "Saved"] };
+const DATE_ORDERS = [["dmy", "Day first (21/06/2024)"], ["mdy", "Month first (06/21/2024)"], ["ymd", "Year first (2024-06-21)"]];
+const when = (iso) => fmtDateTime(iso);
+const money = (n) => (n === null || n === undefined || n === "" ? "—" : fmt.money(n, Number(n) % 1 ? 2 : 0));
+const today = todayInBusiness;
+const dayLabel = (iso) => fmtDate(iso);
 
 export default function PosModule() {
   const d = useDemo();
-  const tab = d.tab || "pos";
+  const tab = d.tab || "import";
   return (
     <div className="space-y-6" data-testid="pos-module">
       <div className="flex items-end justify-between gap-4 flex-wrap">
-        <div><h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">{tab === "tables" ? "Table Management" : tab === "reservations" ? "Reservations" : "Point of Sale"}</h1><p className="text-sm muted mt-1">Sora Kitchen · {tab === "pos" ? "Counter 1" : "Orchard floor"}</p></div>
-        <Seg options={[["pos", "POS"], ["tables", "Tables"], ["reservations", "Reservations"]]} value={tab} onChange={d.setTab} testId="pos-tab" />
+        <div><h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">POS</h1><p className="text-sm muted mt-1">Bring in sales from the POS you already use.</p></div>
+        {d.workspace && <Seg options={[["import", "Import"], ["history", "History"], ["integrations", "Integrations"]]} value={tab} onChange={d.setTab} testId="pos-tab" />}
       </div>
-      {tab === "pos" && <Pos />}
-      {tab === "tables" && <Tables />}
-      {tab === "reservations" && <Reservations />}
+      {!d.workspace ? <SignedOut /> : tab === "history" ? <History /> : tab === "integrations" ? <Integrations /> : <Import onDone={() => d.setTab("history")} />}
     </div>
   );
 }
 
-const Pos = () => {
+const SignedOut = () => {
   const d = useDemo();
-  const [cat, setCat] = useState("Popular");
-  const [cart, setCart] = useState([]);
-  const [mode, setMode] = useState("Dine-in");
-  const [table, setTable] = useState("T3");
-  const [discount, setDiscount] = useState(0);
-  const [note, setNote] = useState("");
-  const [split, setSplit] = useState(1);
-  const [modItem, setModItem] = useState(null);
-  const [pay, setPay] = useState(null); // null | 'choose' | 'processing' | 'done'
-  const [method, setMethod] = useState("Card");
-  const [receipt, setReceipt] = useState(null);
-
-  const add = (m, mod) => {
-    setCart((c) => {
-      const key = m.id + (mod || "");
-      const ex = c.find((x) => x.key === key);
-      const extra = mod && /\+(\d+\.\d+)/.test(mod) ? Number(mod.match(/\+(\d+\.\d+)/)[1]) : 0;
-      return ex ? c.map((x) => (x.key === key ? { ...x, qty: x.qty + 1 } : x)) : [...c, { key, id: m.id, name: m.name, price: m.price + extra, mod, qty: 1 }];
-    });
-    setModItem(null);
-  };
-  const setQty = (key, dq) => setCart((c) => c.map((x) => (x.key === key ? { ...x, qty: x.qty + dq } : x)).filter((x) => x.qty > 0));
-  const sub = useMemo(() => cart.reduce((s, x) => s + x.price * x.qty, 0), [cart]);
-  const disc = (sub * discount) / 100;
-  const gst = (sub - disc) * 0.09;
-  const total = sub - disc + gst;
-
-  const doPay = async () => {
-    setPay("processing");
-    const r = await posService.pay();
-    setReceipt({ ref: r.ref, items: cart, sub, disc, gst, total, method, mode, table, time: new Date().toLocaleTimeString("en-SG", { hour: "2-digit", minute: "2-digit" }) });
-    d.addOrder({ id: `${mode === "Dine-in" ? "DI" : "TA"}-${Math.floor(1050 + Math.random() * 900)}`, channel: mode, items: cart.map((x) => [x.name, x.qty]), total, status: "new", time: "Just now", outlet: d.outlet === "all" ? "orchard" : d.outlet, table: mode === "Dine-in" ? table : undefined, station: "Kitchen" });
-    setPay("done");
-  };
-  const reset = () => { setCart([]); setDiscount(0); setNote(""); setSplit(1); setPay(null); setReceipt(null); };
-
   return (
-    <div className="grid lg:grid-cols-[1fr_380px] gap-4" data-testid="pos-screen">
-      <div className="space-y-4">
-        <Seg options={posService.categories()} value={cat} onChange={setCat} testId="pos-cat" />
-        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
-          {posService.byCategory(cat).map((m) => (
-            <button key={m.id} onClick={() => (m.mods?.length ? setModItem(m) : add(m))} className="card overflow-hidden text-left hover:border-[var(--line-gold)] transition-colors group" data-testid={`pos-item-${m.id}`}>
-              <div className="aspect-[4/3] overflow-hidden bg-[var(--bg-2)]"><img src={imgUrl(m.img)} alt={m.name} loading="lazy" className="h-full w-full object-cover opacity-90 group-hover:scale-[1.04] transition-transform duration-500" /></div>
-              <div className="p-3"><p className="text-sm font-semibold leading-tight">{m.name}</p><p className="text-xs text-[var(--gold-2)] num mt-1">{fmt.money(m.price, 2)}</p></div>
-            </button>
-          ))}
-        </div>
+  <Panel title="Import your POS sales" sub={d.user ? "Available in your workspace" : "Available with a free account"}>
+    <ul className="text-sm text-[var(--text-2)] space-y-2 list-disc pl-5">
+      <li>Upload the CSV sales export from your POS</li>
+      <li>Snap a photo of a bill list or end-of-day report</li>
+      <li>Request a direct connection to Qashier, VIVIPOS, StoreHub and others</li>
+    </ul>
+    {d.user
+      ? <Link to="/?m=pos" className="btn-gold btn-md mt-6" data-testid="pos-workspace-btn">Import in my workspace</Link>
+      : <Link to="/signup" className="btn-gold btn-md mt-6" data-testid="pos-signup-btn">Sign up to import</Link>}
+  </Panel>
+  );
+};
+
+// --- Import tab ---------------------------------------------------------------
+
+const Import = ({ onDone }) => {
+  const [mode, setMode] = useState(null); // null | "csv" | "photo"
+  const [outlets, setOutlets] = useState([]);
+  useEffect(() => { api.get("/outlets").then((r) => setOutlets(r.data)).catch(() => {}); }, []);
+
+  if (mode === "csv") return <FileImport outlets={outlets} onCancel={() => setMode(null)} onDone={onDone} />;
+  if (mode === "photo") return <PhotoImport outlets={outlets} onCancel={() => setMode(null)} onDone={onDone} />;
+  return (
+    <div className="space-y-4">
+      <div className="grid sm:grid-cols-2 gap-4">
+        <button className="card p-6 text-left hover:border-[var(--line-gold)] transition-colors" onClick={() => setMode("csv")} data-testid="pos-csv-card">
+          <FileSpreadsheet className="text-[var(--gold)]" size={22} />
+          <p className="font-semibold mt-4">Upload a sales export</p>
+          <p className="text-sm muted mt-1">The CSV or Excel export from any POS, any layout and date range. We work out the columns; you check them before anything is saved.</p>
+        </button>
+        <button className="card p-6 text-left hover:border-[var(--line-gold)] transition-colors" onClick={() => setMode("photo")} data-testid="pos-photo-card">
+          <Camera className="text-[var(--gold)]" size={22} />
+          <p className="font-semibold mt-4">Snap a photo</p>
+          <p className="text-sm muted mt-1">Photograph a bill list, a receipt or the end-of-day (Z) report. We read it, you check it, then save.</p>
+        </button>
       </div>
-
-      <Panel className="lg:sticky lg:top-24 self-start" title="Current order" right={<DemoTag>Simulation</DemoTag>} testId="pos-cart">
-        <div className="flex flex-wrap gap-2 mb-4">
-          <Seg options={["Dine-in", "Takeaway"]} value={mode} onChange={setMode} testId="pos-mode" />
-          {mode === "Dine-in" && <select value={table} onChange={(e) => setTable(e.target.value)} className="input h-8 w-auto text-xs appearance-none pr-7 bg-[var(--bg-2)]" data-testid="pos-table-select">{TABLES.filter((t) => t.status === "Available").map((t) => <option key={t.id} className="bg-[#111]">{t.id}</option>)}</select>}
-        </div>
-        {cart.length === 0 ? <p className="py-10 text-center text-sm muted">Tap an item to add it.</p> : (
-          <ul className="divide-y divide-white/[0.06]">
-            <AnimatePresence initial={false}>
-              {cart.map((x) => (
-                <motion.li key={x.key} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="py-3 flex items-center gap-3 text-sm" data-testid={`cart-line-${x.id}`}>
-                  <div className="flex-1 min-w-0"><p className="font-medium truncate">{x.name}</p>{x.mod && <p className="text-[11px] muted truncate">{x.mod}</p>}</div>
-                  <div className="flex items-center gap-1.5"><button onClick={() => setQty(x.key, -1)} className="h-7 w-7 rounded-full border border-white/10 grid place-items-center hover:bg-white/5" aria-label="Decrease" data-testid={`cart-dec-${x.id}`}><Minus size={12} /></button><span className="w-5 text-center num">{x.qty}</span><button onClick={() => setQty(x.key, 1)} className="h-7 w-7 rounded-full border border-white/10 grid place-items-center hover:bg-white/5" aria-label="Increase" data-testid={`cart-inc-${x.id}`}><Plus size={12} /></button></div>
-                  <p className="w-16 text-right num font-semibold">{fmt.money(x.price * x.qty, 2)}</p>
-                  <button onClick={() => setQty(x.key, -x.qty)} className="text-[var(--text-3)] hover:text-[var(--err)]" aria-label="Remove" data-testid={`cart-remove-${x.id}`}><Trash2 size={14} /></button>
-                </motion.li>
-              ))}
-            </AnimatePresence>
-          </ul>
-        )}
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          <label className="text-xs muted">Discount %<input type="number" min={0} max={50} value={discount} onChange={(e) => setDiscount(Number(e.target.value))} className="input h-9 mt-1 num" data-testid="pos-discount-input" /></label>
-          <label className="text-xs muted">Split bill<input type="number" min={1} max={8} value={split} onChange={(e) => setSplit(Math.max(1, Number(e.target.value)))} className="input h-9 mt-1 num" data-testid="pos-split-input" /></label>
-        </div>
-        <input className="input h-9 mt-2 text-xs" placeholder="Order notes (e.g. no onions)" value={note} onChange={(e) => setNote(e.target.value)} data-testid="pos-note-input" />
-        <div className="mt-4 space-y-1 text-sm">
-          <Row k="Subtotal" v={fmt.money(sub, 2)} /><Row k={`Discount (${discount}%)`} v={`-${fmt.money(disc, 2)}`} /><Row k="GST 9%" v={fmt.money(gst, 2)} />
-          <div className="flex justify-between pt-2 border-t border-white/[0.08] font-bold text-base"><span>Total</span><span className="num" data-testid="pos-total">{fmt.money(total, 2)}</span></div>
-          {split > 1 && <p className="text-xs muted text-right num">{split} ways · {fmt.money(total / split, 2)} each</p>}
-        </div>
-        <button disabled={!cart.length} onClick={() => setPay("choose")} className="btn-gold btn-md w-full mt-4" data-testid="pos-checkout-btn">Charge {fmt.money(total, 2)}</button>
-      </Panel>
-
-      <Modal open={!!modItem} onClose={() => setModItem(null)} title={modItem?.name} testId="pos-modifier-modal">
-        <p className="text-xs muted mb-3">Choose a modifier or add as is.</p>
-        <div className="grid gap-2">{modItem?.mods.map((m) => <button key={m} onClick={() => add(modItem, m)} className="btn-ghost btn-md justify-between" data-testid="pos-modifier-option">{m}</button>)}<button onClick={() => add(modItem)} className="btn-gold btn-md" data-testid="pos-modifier-plain">Add {modItem?.name}</button></div>
-      </Modal>
-
-      <Modal open={!!pay} onClose={pay === "processing" ? () => {} : reset} title={pay === "done" ? "Receipt" : "Checkout"} testId="pos-pay-modal">
-        {pay === "choose" && (
-          <>
-            <p className="text-3xl font-extrabold num">{fmt.money(total, 2)}</p>
-            <div className="mt-5 grid grid-cols-2 gap-2">{paymentsService.methods().map((m) => <button key={m} onClick={() => setMethod(m)} className={`h-12 rounded-xl border text-sm font-medium transition-colors ${method === m ? "border-[var(--gold)] bg-[var(--gold)]/10" : "border-white/10 hover:border-white/25"}`} data-testid={`pay-method-${m.toLowerCase()}`}>{m}</button>)}</div>
-            <button onClick={doPay} className="btn-gold btn-md w-full mt-5" data-testid="pos-pay-btn">Pay with {method}</button>
-          </>
-        )}
-        {pay === "processing" && <div className="py-10 text-center" data-testid="pos-processing"><div className="mx-auto h-10 w-10 rounded-full border-2 border-white/10 border-t-[var(--gold)] animate-spin" /><p className="mt-5 text-sm">Processing…</p></div>}
-        {pay === "done" && receipt && (
-          <div data-testid="pos-receipt">
-            <div className="flex items-center gap-3 text-[var(--ok)] mb-5"><span className="h-8 w-8 rounded-full bg-[var(--ok)]/15 grid place-items-center"><Check size={16} /></span><p className="font-semibold">Payment Successful ✓</p></div>
-            <div className="rounded-xl border border-dashed border-white/15 p-5 text-sm font-mono text-[13px]">
-              <p className="font-bold text-center">SORA KITCHEN</p><p className="text-center text-xs muted">Orchard · {receipt.time} · {receipt.ref}</p>
-              <p className="text-xs muted text-center mt-1">{receipt.mode}{receipt.mode === "Dine-in" ? ` · Table ${receipt.table}` : ""}</p>
-              <div className="my-4 border-t border-dashed border-white/15" />
-              {receipt.items.map((x) => <div key={x.key} className="flex justify-between"><span>{x.qty}× {x.name}</span><span className="num">{fmt.money(x.price * x.qty, 2)}</span></div>)}
-              <div className="my-4 border-t border-dashed border-white/15" />
-              <Row k="Subtotal" v={fmt.money(receipt.sub, 2)} /><Row k="Discount" v={`-${fmt.money(receipt.disc, 2)}`} /><Row k="GST 9%" v={fmt.money(receipt.gst, 2)} />
-              <div className="flex justify-between font-bold mt-2"><span>TOTAL</span><span className="num">{fmt.money(receipt.total, 2)}</span></div>
-              <p className="text-xs muted mt-3">Paid by {receipt.method} · Simulated transaction</p>
-            </div>
-            <button onClick={reset} className="btn-gold btn-md w-full mt-5" data-testid="pos-new-order-btn">New order</button>
-          </div>
-        )}
-      </Modal>
+      <DayTotalsForm outlets={outlets} />
     </div>
   );
 };
-const Row = ({ k, v }) => <div className="flex justify-between text-[var(--text-2)]"><span>{k}</span><span className="num">{v}</span></div>;
 
-const Reservations = () => {
-  const d = useDemo();
-  const [list, setList] = useState(reservationsService.list());
-  const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ time: "19:00", customer: "", party: 2, table: "T8", notes: "" });
-  const create = (e) => { e.preventDefault(); setList((l) => [{ id: `rs${l.length + 1}`, ...f, status: "Confirmed" }, ...l]); setOpen(false); d.notify("Reservation created"); setF({ time: "19:00", customer: "", party: 2, table: "T8", notes: "" }); };
-  const advance = (r) => setList((l) => l.map((x) => (x.id === r.id ? { ...x, status: { Confirmed: "Arrived", Arrived: "Seated" }[x.status] || x.status } : x)));
+const OutletSelect = ({ outlets, value, onChange }) => outlets.length > 1 && (
+  <label className="text-xs muted">Outlet
+    <select className="input mt-1 appearance-none" value={value} onChange={(e) => onChange(e.target.value)} data-testid="pos-outlet">
+      {outlets.map((o) => <option key={o.id} value={o.id} className="bg-[#111]">{o.name}</option>)}
+    </select>
+  </label>
+);
+
+const FileImport = ({ outlets, onCancel, onDone }) => {
+  const [file, setFile] = useState(null); // response from POST /pos/files
+  const [mapping, setMapping] = useState({});
+  const [opts, setOpts] = useState({ date_order: "dmy", row_shape: "bills", default_date: "", outlet_id: "", create_customers: true });
+  const [preview, setPreview] = useState(null);
+  const [checking, setChecking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [result, setResult] = useState(null);
+
+  const upload = async (f) => {
+    if (!f) return;
+    setBusy(true); setErr(""); setPreview(null);
+    const form = new FormData();
+    form.append("file", f);
+    try {
+      const r = await api.post("/pos/files", form);
+      setFile(r.data);
+      setMapping(r.data.proposal.mapping);
+      setOpts((o) => ({ ...o, ...r.data.proposal.options }));
+    } catch (ex) { setErr(apiError(ex)); }
+    finally { setBusy(false); }
+  };
+
+  const body = () => ({
+    mapping: Object.fromEntries(Object.entries(mapping).filter(([, v]) => v)),
+    date_order: opts.date_order, row_shape: opts.row_shape, create_customers: opts.create_customers,
+    default_date: opts.default_date || null, outlet_id: opts.outlet_id || null,
+  });
+
+  // Re-check the whole file whenever the mapping or options change; nothing is saved
+  useEffect(() => {
+    if (!file) return undefined;
+    let live = true;
+    const t = setTimeout(async () => {
+      setChecking(true);
+      try {
+        const r = await api.post(`/pos/files/${file.file_id}/preview`, body());
+        if (live) { setPreview(r.data); setErr(""); }
+      } catch (ex) { if (live) { setPreview(null); setErr(apiError(ex)); } }
+      finally { if (live) setChecking(false); }
+    }, 350);
+    return () => { live = false; clearTimeout(t); };
+  }, [file, mapping, opts]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const doImport = async () => {
+    setBusy(true); setErr("");
+    try {
+      const r = await api.post(`/pos/files/${file.file_id}/import`, body());
+      setResult(r.data);
+    } catch (ex) { setErr(apiError(ex)); }
+    finally { setBusy(false); }
+  };
+
+  if (result) return <ImportResult result={result} onAgain={onCancel} onHistory={onDone} />;
+
+  const samples = (header) => file.columns.find((c) => c.header === header)?.samples.join(" · ");
+  const p = file?.proposal;
+  const skippedText = file && [file.skipped.title_rows && `${file.skipped.title_rows} title row${file.skipped.title_rows > 1 ? "s" : ""}`, file.skipped.footer_rows && `${file.skipped.footer_rows} total row${file.skipped.footer_rows > 1 ? "s" : ""}`].filter(Boolean).join(" and ");
+
   return (
-    <>
-      <div className="flex items-center justify-between gap-3 flex-wrap"><div className="flex gap-2 flex-wrap">{["Confirmed", "Arrived", "Seated", "Cancelled", "No-show"].map((s) => <Pill key={s} tone={statusTone(s)}>{s} · {list.filter((x) => x.status === s).length}</Pill>)}</div><button className="btn-gold btn-sm" onClick={() => setOpen(true)} data-testid="reservation-new-btn">New reservation</button></div>
-      <Panel title="Today" sub="Click Confirmed → Arrived → Seated">
-        <Table testId="reservations-table" cols={["Time", "Customer", "Party", "Table", "Status", "Notes"]} onRow={advance} rows={list.map((r) => ({ raw: r, cells: [r.time, <span className="text-white font-medium">{r.customer}</span>, r.party, r.table, <Pill tone={statusTone(r.status)}>{r.status}</Pill>, <span className="muted">{r.notes || "—"}</span>] }))} />
+    <Panel title="Upload a sales export" sub={file ? `${file.filename} · ${fmt.int(file.row_count)} rows${skippedText ? ` · skipped ${skippedText}` : ""}` : "CSV or Excel (.xlsx), from any POS"} right={<button className="text-xs muted hover:text-white" onClick={onCancel}>Cancel</button>}>
+      {!file ? (
+        <>
+          <label className="block border border-dashed border-white/15 rounded-xl p-10 text-center cursor-pointer hover:border-[var(--line-gold)]" data-testid="pos-csv-drop">
+            <Upload className="mx-auto text-[var(--gold)]" size={22} />
+            <p className="text-sm mt-3">{busy ? "Reading the file…" : "Choose a .csv or .xlsx file"}</p>
+            <input type="file" accept=".csv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" disabled={busy} onChange={(e) => upload(e.target.files[0])} data-testid="pos-csv-input" />
+          </label>
+          {err && <p className="text-sm text-[var(--err)] mt-3" role="alert" data-testid="pos-error">{err}</p>}
+        </>
+      ) : (
+        <div className="space-y-5">
+          <p className="text-sm text-[var(--text-2)]" data-testid="pos-map-source">
+            {p.source === "saved" ? "Recognised this layout from an earlier upload, so the columns are already matched."
+              : p.source === "ai" ? `Matched with AI help${p.notes ? `: ${p.notes}` : "."} Please check the matches.`
+              : "Columns matched automatically. Check them, then import."}
+          </p>
+          {!p.date_order_certain && <p className="text-sm text-[var(--warn)]" data-testid="pos-date-order-warning">The dates could be day/month or month/day. Check the date order below.</p>}
+
+          <div>
+            <p className="text-xs uppercase tracking-wider muted mb-2">Columns</p>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {file.fields.map(({ key, label, required }) => {
+                const conf = mapping[key] && CONFIDENCE[p.confidence[key]];
+                return (
+                  <label key={key} className="text-xs muted">
+                    <span className="flex items-center justify-between gap-2">{label}{required && " *"}{conf && <Pill tone={conf[0]}>{conf[1]}</Pill>}</span>
+                    <select className="input mt-1 appearance-none" value={mapping[key] || ""} onChange={(e) => setMapping((m) => ({ ...m, [key]: e.target.value }))} data-testid={`pos-map-${key}`}>
+                      <option value="" className="bg-[#111]">— not in file —</option>
+                      {file.headers.map((h) => <option key={h} value={h} className="bg-[#111]">{h}</option>)}
+                    </select>
+                    {mapping[key] && <span className="block mt-1 truncate text-[11px] text-[var(--text-3)]">{samples(mapping[key])}</span>}
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+            <label className="text-xs muted">Dates are written
+              <select className="input mt-1 appearance-none" value={opts.date_order} onChange={(e) => setOpts({ ...opts, date_order: e.target.value })} data-testid="pos-date-order">
+                {DATE_ORDERS.map(([v, l]) => <option key={v} value={v} className="bg-[#111]">{l}</option>)}
+              </select>
+            </label>
+            <label className="text-xs muted">Each row is
+              <select className="input mt-1 appearance-none" value={opts.row_shape} onChange={(e) => setOpts({ ...opts, row_shape: e.target.value })} data-testid="pos-row-shape">
+                <option value="bills" className="bg-[#111]">A whole bill</option>
+                <option value="items" className="bg-[#111]">One item (group into bills)</option>
+              </select>
+            </label>
+            <label className="text-xs muted">Date for rows without one<input type="date" className="input mt-1" max={today()} value={opts.default_date} onChange={(e) => setOpts({ ...opts, default_date: e.target.value })} data-testid="pos-default-date" /></label>
+            <OutletSelect outlets={outlets} value={opts.outlet_id} onChange={(v) => setOpts({ ...opts, outlet_id: v })} />
+            <label className="flex items-center gap-2 text-sm cursor-pointer"><input type="checkbox" className="accent-[var(--gold)] h-4 w-4" checked={opts.create_customers} onChange={(e) => setOpts({ ...opts, create_customers: e.target.checked })} data-testid="pos-create-customers" />Add new customers from phone, email or POS customer ID</label>
+          </div>
+
+          <div data-testid="pos-preview">
+            <p className="text-xs uppercase tracking-wider muted mb-2">Preview {checking && <span className="normal-case tracking-normal">· checking…</span>}</p>
+            {preview && (
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-sm">
+                  {[["Bills to import", fmt.int(preview.imported)], ["Revenue", money(preview.revenue)], ["New customers", fmt.int(preview.customers_created)], ["Customers matched", fmt.int(preview.customers_matched)], ["Already imported", fmt.int(preview.duplicates)], ["Rows with problems", fmt.int(preview.error_count)]].map(([k, v]) => (
+                    <div key={k} className="card-2 p-3"><p className="text-[10px] uppercase tracking-wider muted">{k}</p><p className="font-semibold num mt-1">{v}</p></div>
+                  ))}
+                </div>
+                {preview.sample.length > 0 && (
+                  <div className="mt-3">
+                    <Table testId="pos-csv-preview" cols={["Date & time", "Bill", "Customer", "Items", "Paid by", "Amount"]}
+                      rows={preview.sample.map((b) => ({ cells: [when(b.visited_at), b.bill_ref || "—", b.customer || "—", b.items || "—", b.payment_method || "—", money(b.amount)] }))} />
+                  </div>
+                )}
+                {preview.errors.length > 0 && <ul className="text-xs text-[var(--err)] mt-3 space-y-0.5 max-h-32 overflow-y-auto">{preview.errors.slice(0, 20).map((e) => <li key={e.row}>Row {e.row}: {e.message}</li>)}</ul>}
+                {preview.warnings.length > 0 && <ul className="text-xs text-[var(--warn)] mt-2 space-y-0.5 max-h-24 overflow-y-auto">{preview.warnings.slice(0, 10).map((w) => <li key={w.row}>Row {w.row}: {w.message}</li>)}</ul>}
+              </>
+            )}
+          </div>
+
+          {err && <p className="text-sm text-[var(--err)]" role="alert" data-testid="pos-error">{err}</p>}
+          <div className="flex gap-2">
+            <button className="btn-gold btn-md" disabled={busy || checking || !preview || preview.imported === 0} onClick={doImport} data-testid="pos-csv-import-btn">
+              {busy ? "Importing…" : preview ? `Import ${fmt.int(preview.imported)} bill${preview.imported === 1 ? "" : "s"}` : "Import"}
+            </button>
+            <button className="btn-ghost btn-md" onClick={() => { setFile(null); setPreview(null); setErr(""); }}>Choose another file</button>
+          </div>
+        </div>
+      )}
+    </Panel>
+  );
+};
+
+const PhotoImport = ({ outlets, onCancel, onDone }) => {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [ex, setEx] = useState(null); // extraction
+  const [bills, setBills] = useState([]);
+  const [date, setDate] = useState(today());
+  const [outletId, setOutletId] = useState("");
+  const [result, setResult] = useState(null);
+  const [savedSummary, setSavedSummary] = useState(false);
+
+  const read = async (f) => {
+    if (!f) return;
+    setBusy(true); setErr("");
+    const form = new FormData();
+    form.append("file", f);
+    try {
+      const r = await api.post("/pos/photo", form);
+      setEx(r.data);
+      setBills(r.data.bills.map((b) => ({ ...b, amount: b.amount ?? "", party_size: b.party_size ?? "" })));
+      if (r.data.business_date) setDate(r.data.business_date);
+    } catch (e) { setErr(apiError(e, "Couldn't read the photo.")); }
+    finally { setBusy(false); }
+  };
+
+  const setBill = (i, k) => (e) => setBills((bs) => bs.map((b, j) => (j === i ? { ...b, [k]: e.target.value } : b)));
+  const importBills = async () => {
+    setBusy(true); setErr("");
+    try {
+      const r = await api.post("/pos/imports", { kind: "photo", filename: "Photo", default_date: date, day_first: false, outlet_id: outletId || null, rows: bills });
+      setResult(r.data);
+    } catch (e) { setErr(apiError(e)); }
+    finally { setBusy(false); }
+  };
+
+  if (result) return <ImportResult result={result} onAgain={onCancel} onHistory={onDone} />;
+
+  return (
+    <Panel title="Snap a photo" sub="Bill list, receipt or end-of-day report" right={<button className="text-xs muted hover:text-white" onClick={onCancel}>Cancel</button>}>
+      {!ex ? (
+        <>
+          <label className="block border border-dashed border-white/15 rounded-xl p-10 text-center cursor-pointer hover:border-[var(--line-gold)]" data-testid="pos-photo-drop">
+            <Camera className="mx-auto text-[var(--gold)]" size={22} />
+            <p className="text-sm mt-3">{busy ? "Reading the photo… this can take up to a minute" : "Take or choose a photo"}</p>
+            <p className="text-xs muted mt-1">Flat, well lit, the whole page in frame</p>
+            <input type="file" accept="image/*" capture="environment" className="hidden" disabled={busy} onChange={(e) => read(e.target.files[0])} data-testid="pos-photo-input" />
+          </label>
+          {err && <p className="text-sm text-[var(--err)] mt-3" role="alert" data-testid="pos-error">{err}</p>}
+        </>
+      ) : (
+        <div className="space-y-5">
+          <div className="flex items-center gap-2 flex-wrap">
+            <Pill tone="gold">{{ bill_list: "Bill list", receipt: "Receipt", daily_summary: "End-of-day report", unreadable: "Couldn't read" }[ex.document_type]}</Pill>
+            {ex.notes && <span className="text-xs text-[var(--warn)]">{ex.notes}</span>}
+          </div>
+          <div className="grid sm:grid-cols-3 gap-3">
+            <label className="text-xs muted">Trading date<input type="date" className="input mt-1" max={today()} value={date} onChange={(e) => setDate(e.target.value)} data-testid="pos-photo-date" /></label>
+            <OutletSelect outlets={outlets} value={outletId} onChange={setOutletId} />
+          </div>
+          {bills.length > 0 && (
+            <div>
+              <p className="text-xs uppercase tracking-wider muted mb-2">Check the bills we read ({bills.length})</p>
+              <div className="space-y-2" data-testid="pos-photo-bills">
+                {bills.map((b, i) => (
+                  <div key={i} className="grid grid-cols-[1fr_1fr_1fr_1fr_auto] gap-2">
+                    <input className="input h-9 text-xs" placeholder="Time" value={b.time || ""} onChange={setBill(i, "time")} />
+                    <input className="input h-9 text-xs" placeholder="Bill no." value={b.bill_no || ""} onChange={setBill(i, "bill_no")} />
+                    <input className="input h-9 text-xs num" placeholder="Amount" value={b.amount} onChange={setBill(i, "amount")} />
+                    <input className="input h-9 text-xs" placeholder="Phone" value={b.phone || ""} onChange={setBill(i, "phone")} />
+                    <button className="p-2 muted hover:text-[var(--err)]" onClick={() => setBills((bs) => bs.filter((_, j) => j !== i))} aria-label="Remove bill"><Trash2 size={14} /></button>
+                  </div>
+                ))}
+              </div>
+              <button className="btn-gold btn-md mt-4" disabled={busy} onClick={importBills} data-testid="pos-photo-import-btn">{busy ? "Saving…" : `Save ${bills.length} bill${bills.length === 1 ? "" : "s"}`}</button>
+            </div>
+          )}
+          {(ex.summary || ex.document_type === "daily_summary") && (
+            savedSummary
+              ? <p className="text-sm text-[var(--ok)] flex items-center gap-2"><Check size={14} /> Day totals saved</p>
+              : <DayTotalsForm outlets={[]} outletId={outletId} date={date} initial={ex.summary} source="photo" onSaved={() => setSavedSummary(true)} />
+          )}
+          {ex.document_type === "unreadable" && <p className="text-sm muted">We couldn't find POS sales in this photo. Try again with the whole report in frame and good light.</p>}
+          {err && <p className="text-sm text-[var(--err)]" role="alert" data-testid="pos-error">{err}</p>}
+          <button className="btn-ghost btn-sm" onClick={() => { setEx(null); setBills([]); setErr(""); }}>Use another photo</button>
+        </div>
+      )}
+    </Panel>
+  );
+};
+
+const DayTotalsForm = ({ outlets, outletId: fixedOutlet, date: fixedDate, initial, source = "manual", onSaved }) => {
+  const [f, setF] = useState(() => ({
+    business_date: fixedDate || today(), outlet_id: fixedOutlet || "",
+    gross_sales: initial?.gross_sales ?? "", bill_count: initial?.bill_count ?? "", covers: initial?.covers ?? "",
+  }));
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const num = (v) => (v === "" ? null : Number(v));
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true); setMsg(null);
+    try {
+      await api.put("/pos/daily-summaries", {
+        business_date: fixedDate || f.business_date, outlet_id: (fixedOutlet ?? f.outlet_id) || null, source,
+        gross_sales: Number(f.gross_sales), bill_count: num(f.bill_count), covers: num(f.covers),
+      });
+      setMsg({ ok: true, text: `Saved totals for ${dayLabel(fixedDate || f.business_date)}` });
+      onSaved?.();
+    } catch (ex) { setMsg({ ok: false, text: apiError(ex) }); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <form onSubmit={submit} className="card p-5" data-testid="pos-day-totals">
+      <p className="font-semibold">Day totals</p>
+      <p className="text-xs muted mt-1">{source === "photo" ? "Totals read from the report. Check them, then save." : "No export? Type in a day's totals from your end-of-day report."}</p>
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-4">
+        {!fixedDate && <label className="text-xs muted">Date<input type="date" className="input mt-1" max={today()} value={f.business_date} onChange={set("business_date")} required data-testid="pos-day-date" /></label>}
+        <label className="text-xs muted">Sales (S$)<input type="number" min="0" step="0.01" className="input mt-1 num" value={f.gross_sales} onChange={set("gross_sales")} required data-testid="pos-day-sales" /></label>
+        <label className="text-xs muted">Bills<input type="number" min="0" className="input mt-1 num" value={f.bill_count} onChange={set("bill_count")} data-testid="pos-day-bills" /></label>
+        <label className="text-xs muted">Covers / pax<input type="number" min="0" className="input mt-1 num" value={f.covers} onChange={set("covers")} /></label>
+        {outlets.length > 1 && <OutletSelect outlets={outlets} value={f.outlet_id} onChange={(v) => setF((x) => ({ ...x, outlet_id: v }))} />}
+      </div>
+      <div className="flex items-center gap-3 mt-4">
+        <button className="btn-gold btn-sm" disabled={busy} data-testid="pos-day-save">{busy ? "Saving…" : "Save day totals"}</button>
+        {msg && <span className={`text-xs ${msg.ok ? "text-[var(--ok)]" : "text-[var(--err)]"}`} role="status">{msg.text}</span>}
+      </div>
+    </form>
+  );
+};
+
+const ImportResult = ({ result: r, onAgain, onHistory }) => (
+  <Panel title={r.imported ? `Imported ${fmt.int(r.imported)} bill${r.imported === 1 ? "" : "s"}` : "Nothing new to import"} sub={`${fmt.int(r.rows_total)} rows checked`} testId="pos-result">
+    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
+      {[["Revenue", money(r.revenue)], ["Already imported", fmt.int(r.duplicates)], ["Customers matched", fmt.int(r.customers_matched)], ["New customers", fmt.int(r.customers_created)]].map(([k, v]) => (
+        <div key={k} className="card-2 p-3"><p className="text-[10px] uppercase tracking-wider muted">{k}</p><p className="font-semibold num mt-1">{v}</p></div>
+      ))}
+    </div>
+    {r.error_count > 0 && (
+      <div className="mt-4">
+        <p className="text-sm text-[var(--err)]">{fmt.int(r.error_count)} row{r.error_count === 1 ? "" : "s"} skipped</p>
+        <ul className="text-xs muted mt-1 space-y-0.5 max-h-40 overflow-y-auto">{r.errors.map((e) => <li key={e.row}>Row {e.row}: {e.message}</li>)}</ul>
+      </div>
+    )}
+    {r.warnings.length > 0 && <ul className="text-xs text-[var(--warn)] mt-3 space-y-0.5 max-h-32 overflow-y-auto">{r.warnings.map((w) => <li key={w.row}>Row {w.row}: {w.message}</li>)}</ul>}
+    <div className="flex gap-2 mt-5">
+      <button className="btn-gold btn-sm" onClick={onAgain} data-testid="pos-import-again">Import more</button>
+      <button className="btn-ghost btn-sm" onClick={onHistory}>View history</button>
+    </div>
+  </Panel>
+);
+
+// --- History tab --------------------------------------------------------------
+
+const History = () => {
+  const d = useDemo();
+  const [imports, setImports] = useState(null);
+  const [days, setDays] = useState(null);
+  const [err, setErr] = useState("");
+  const canUndo = ["owner", "manager"].includes(d.user?.role);
+
+  const load = () => {
+    api.get("/pos/imports").then((r) => setImports(r.data)).catch((ex) => setErr(apiError(ex)));
+    api.get("/pos/daily-summaries").then((r) => setDays(r.data)).catch((ex) => setErr(apiError(ex)));
+  };
+  useEffect(load, []);
+
+  const undo = async (imp) => {
+    if (!window.confirm(`Undo this import? Its ${imp.imported_count} visit${imp.imported_count === 1 ? "" : "s"} (${money(imp.revenue)}) will be removed. Customers it added are kept.`)) return;
+    try {
+      await api.delete(`/pos/imports/${imp.id}`);
+      d.notify("Import undone");
+      load();
+    } catch (ex) { setErr(apiError(ex)); }
+  };
+
+  const range = (a, b) => (!a ? "—" : dayLabel(a) === dayLabel(b) ? dayLabel(a) : `${dayLabel(a)} – ${dayLabel(b)}`);
+
+  return (
+    <div className="space-y-4">
+      {err && <p className="text-sm text-[var(--err)]" role="alert">{err}</p>}
+      <Panel title="Imports" sub="Bills brought in from your POS">
+        {imports === null ? <p className="text-sm muted">Loading…</p> : imports.length === 0 ? <Empty text="No imports yet." /> : (
+          <Table testId="pos-imports-table" cols={["Imported", "Source", "Sales dates", "Bills", "Revenue", "Skipped", "Customers", ""]}
+            rows={imports.map((i) => ({ raw: i, cells: [
+              fmtDateTime(i.created_at, { year: undefined }),
+              <span>{i.kind === "photo" ? "Photo" : i.filename || "CSV"}<span className="muted text-xs"> · {i.outlet_name}</span></span>,
+              range(i.first_visit_at, i.last_visit_at), fmt.int(i.imported_count), money(i.revenue),
+              i.duplicate_count + i.error_count ? `${i.duplicate_count} dup · ${i.error_count} err` : "—",
+              `${i.customers_matched} matched · ${i.customers_created} new`,
+              canUndo ? <button className="text-xs text-[var(--err)] hover:underline inline-flex items-center gap-1" onClick={() => undo(i)} data-testid="pos-undo-btn"><Undo2 size={12} /> Undo</button> : null,
+            ] }))}
+            mobileCard={(r) => <div className="flex items-center justify-between"><div><p className="font-medium">{fmt.int(r.raw.imported_count)} bills · {money(r.raw.revenue)}</p><p className="text-xs muted">{range(r.raw.first_visit_at, r.raw.last_visit_at)} · {r.raw.kind === "photo" ? "Photo" : "CSV"}</p></div>{canUndo && <button className="text-xs text-[var(--err)]" onClick={() => undo(r.raw)}>Undo</button>}</div>} />
+        )}
       </Panel>
-      <Modal open={open} onClose={() => setOpen(false)} title="New reservation" testId="reservation-modal">
-        <form onSubmit={create} className="grid grid-cols-2 gap-3">
-          <input className="input" placeholder="Customer name" required value={f.customer} onChange={(e) => setF({ ...f, customer: e.target.value })} data-testid="reservation-name-input" />
-          <input className="input" type="time" value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} data-testid="reservation-time-input" />
-          <input className="input num" type="number" min={1} max={12} value={f.party} onChange={(e) => setF({ ...f, party: Number(e.target.value) })} data-testid="reservation-party-input" />
-          <select className="input appearance-none" value={f.table} onChange={(e) => setF({ ...f, table: e.target.value })}>{TABLES.map((t) => <option key={t.id} className="bg-[#111]">{t.id}</option>)}</select>
-          <input className="input col-span-2" placeholder="Notes" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
-          <button className="btn-gold btn-md col-span-2" data-testid="reservation-submit-btn">Create reservation</button>
-        </form>
-      </Modal>
-    </>
+      <Panel title="Day totals" sub="From end-of-day reports">
+        {days === null ? <p className="text-sm muted">Loading…</p> : days.length === 0 ? <Empty text="No day totals yet." /> : (
+          <Table testId="pos-days-table" cols={["Date", "Outlet", "Sales", "Bills", "Covers", "Source"]}
+            rows={days.map((s) => ({ cells: [dayLabel(s.business_date), s.outlet_name, money(s.gross_sales), s.bill_count ?? "—", s.covers ?? "—", s.source === "photo" ? "Photo" : "Typed in"] }))} />
+        )}
+      </Panel>
+    </div>
+  );
+};
+
+// --- Integrations tab ---------------------------------------------------------
+
+const Integrations = () => {
+  const [list, setList] = useState(null);
+  const [err, setErr] = useState("");
+  const busy = useRef(false);
+  useEffect(() => { api.get("/pos/integrations").then((r) => setList(r.data)).catch((ex) => setErr(apiError(ex))); }, []);
+
+  const request = async (p) => {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      const r = await api.post(`/pos/integrations/${p.id}/request`, {});
+      setList((l) => l.map((x) => (x.id === p.id ? r.data : x)));
+    } catch (ex) { setErr(apiError(ex)); }
+    finally { busy.current = false; }
+  };
+
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-[var(--text-2)] max-w-2xl">Direct connections pull sales from your POS automatically. None are live yet: request yours so we know which to build first. Until then, use CSV upload or a photo.</p>
+      {err && <p className="text-sm text-[var(--err)]" role="alert">{err}</p>}
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3" data-testid="pos-integrations">
+        {(list || []).map((p) => (
+          <div key={p.id} className="card p-5 flex flex-col">
+            <div className="flex items-center justify-between"><p className="font-semibold flex items-center gap-2"><Plug size={15} className="text-[var(--gold)]" />{p.name}</p><Pill>Not connected</Pill></div>
+            <p className="text-xs muted mt-2 flex-1">{p.description}</p>
+            {p.requested_at
+              ? <p className="text-xs text-[var(--ok)] mt-4 flex items-center gap-1.5"><Check size={13} /> Requested {dayLabel(p.requested_at)}</p>
+              : <button className="btn-ghost btn-sm mt-4 self-start" onClick={() => request(p)} data-testid={`pos-request-${p.id}`}>Request this integration</button>}
+          </div>
+        ))}
+      </div>
+    </div>
   );
 };

@@ -1,0 +1,37 @@
+[project]
+name = "cinex360-backend"
+version = "0.1.0"
+description = "Cinex360 FastAPI backend (lead capture API)"
+authors = [{ name = "Ayushi", email = "ayushisaxena1294@gmail.com" }]
+readme = "../README.md"
+requires-python = ">=3.11,<3.15"
+dependencies = [
+    "fastapi (>=0.115,<1.0)",
+    "uvicorn[standard] (>=0.30)",
+    "pydantic[email] (>=2.9,<3.0)",
+    "python-dotenv (>=1.0)",
+    "sqlalchemy[asyncio] (>=2.0.36)",
+    "asyncpg (>=0.30)",
+    "alembic (>=1.14)",
+    "pyjwt (>=2.10)",
+    "pwdlib[argon2] (>=0.2)",
+    "phonenumbers (>=8.13)",
+    "python-multipart (>=0.0.9)",
+    "python-dateutil (>=2.9)",
+    "tzdata (>=2024.1)",
+    "pillow (>=11)",
+    "anthropic (>=1.0)",
+    "openpyxl (>=3.1)",
+]
+
+[tool.poetry]
+package-mode = false
+
+[tool.poetry.group.dev.dependencies]
+pytest = ">=8.3"
+pytest-xdist = ">=3.6"
+requests = ">=2.32"
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
