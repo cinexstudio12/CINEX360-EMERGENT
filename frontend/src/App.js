@@ -3,6 +3,7 @@ import "@/App.css";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { LeadProvider } from "@/components/site/LeadModal";
 import HomePage from "@/pages/HomePage";
+import ProductApp from "@/product/ProductApp";
 import { FEATURE_PAGES } from "@/data/site";
 
 const FeaturePage = lazy(() => import("@/pages/FeaturePage"));
@@ -20,6 +21,7 @@ function App() {
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/demo" element={<DemoPage />} />
+            <Route path="/app/*" element={<ProductApp />} />
             {Object.keys(FEATURE_PAGES).map((p) => <Route key={p} path={p} element={<FeaturePage />} />)}
             <Route path="/legal/:doc" element={<LegalPage />} />
             <Route path="*" element={<NotFound />} />

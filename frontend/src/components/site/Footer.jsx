@@ -31,6 +31,7 @@ export const Footer = () => {
           <ul className="space-y-2.5 text-sm text-[var(--text-3)]">
             <li><button onClick={() => open("sales")} className="hover:text-white" data-testid="footer-contact-btn">Contact</button></li>
             <li><button onClick={() => open("early_access")} className="hover:text-white">Early access</button></li>
+            <li><Link to="/app/login" className="hover:text-white">Owner app</Link></li>
             <li><Link to="/legal/privacy" className="hover:text-white">Privacy</Link></li>
             <li><Link to="/legal/terms" className="hover:text-white">Terms</Link></li>
             <li><Link to="/legal/security" className="hover:text-white">Security</Link></li>
@@ -38,7 +39,7 @@ export const Footer = () => {
         </div>
       </div>
       <div className="container-x py-6 border-t border-white/[0.06] flex flex-col sm:flex-row gap-4 items-center justify-between text-xs muted">
-        <p>© {new Date().getFullYear()} Cinex360. Singapore. Brand names shown belong to their owners; no partnership implied.</p>
+        <p>© {new Date().getFullYear()} Cinex360. Brand names shown belong to their owners; no partnership implied.</p>
         <div className="flex gap-5">
           {["LinkedIn", "Instagram", "YouTube"].map((s) => <a key={s} href={`https://${s.toLowerCase()}.com`} target="_blank" rel="noreferrer" className="hover:text-white transition-colors" data-testid={`footer-social-${s.toLowerCase()}`}>{s}</a>)}
         </div>

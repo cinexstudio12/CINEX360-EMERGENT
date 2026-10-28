@@ -1,0 +1,12 @@
+{
+  "_comment": "Header names we recognise when suggesting a column mapping. Matching is case-insensitive. Add a synonym when a pilot's POS uses a new heading. Unknown headers are left unmapped for the owner to assign once.",
+  "fields": {
+    "bill_datetime": ["date", "bill date", "bill datetime", "datetime", "order date", "order time", "invoice date", "invoice datetime", "timestamp", "created at", "sale date", "business date", "trans date", "transaction date", "bill time"],
+    "bill_total": ["total", "amount", "bill total", "grand total", "net amount", "net sales", "sales", "bill amount", "invoice amount", "final amount", "payable", "net total"],
+    "covers": ["covers", "pax", "guests", "guest count", "no of persons", "persons", "headcount", "diners", "covers count"],
+    "bill_id": ["bill no", "bill number", "bill", "invoice", "invoice no", "invoice number", "order id", "order no", "order number", "receipt", "receipt no", "check no", "check number"],
+    "phone": ["phone", "mobile", "customer phone", "customer mobile", "contact", "contact number", "guest phone", "phone number"],
+    "items": ["items", "item", "item name", "products", "menu items", "description", "item details"],
+    "currency": ["currency", "curr"]
+  }
+}

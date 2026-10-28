@@ -85,7 +85,14 @@ android-sdk/
 **/.emergent/recordings/
 .env
 .env.*
+!.env.example
+!**/.env.example
 *.env
+!*.env.example
+
+# Local JSON database and uploads (Sprint 1 file store)
+backend/var/*
+!backend/var/.gitkeep
 credentials.json
 *.key
 .credentials
