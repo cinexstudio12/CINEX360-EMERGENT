@@ -1,0 +1,31 @@
+{
+  "_comment": "Starter markets. Add another object to support a new country. Application code copies these fields onto the outlet; it does not branch on the id. date_order tells the CSV importer how to read slash dates (DMY = day/month/year). ISO dates (2026-10-01) do not need it.",
+  "presets": [
+    {
+      "id": "IN",
+      "label": "India",
+      "country": "IN",
+      "currency": "INR",
+      "timezone": "Asia/Kolkata",
+      "language": "hinglish",
+      "tone": "Warm and plain, the way a neighbourhood cafe owner texts a regular. Hinglish is welcome.",
+      "date_order": "DMY",
+      "festival_set_id": "IN-national",
+      "pos_connector": "csv",
+      "whatsapp_rate_market": "IN"
+    },
+    {
+      "id": "SG",
+      "label": "Singapore",
+      "country": "SG",
+      "currency": "SGD",
+      "timezone": "Asia/Singapore",
+      "language": "en",
+      "tone": "Warm and short. Plain English. Singlish only if the owner writes that way themselves.",
+      "date_order": "DMY",
+      "festival_set_id": "SG-national",
+      "pos_connector": "csv",
+      "whatsapp_rate_market": "SG"
+    }
+  ]
+}

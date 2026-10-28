@@ -1,7 +1,20 @@
-"""Backend tests for Cinex360 /api/leads endpoints."""
+"""Backend tests for Cinex360 /api/leads endpoints.
+
+These call the old Emergent preview URL, not the local Sprint 1 server.
+They stay in the tree so that check can still be run on purpose.
+"""
 import os
 import pytest
-import requests
+
+try:
+    import requests
+except ImportError:  # local Sprint 1 venv does not install requests
+    requests = None
+
+pytestmark = pytest.mark.skipif(
+    os.environ.get("RUN_REMOTE_LEAD_TESTS") != "1" or requests is None,
+    reason="Hits the old Emergent preview. Set RUN_REMOTE_LEAD_TESTS=1 and install requests to run.",
+)
 
 BASE_URL = os.environ.get('REACT_APP_BACKEND_URL', 'https://order-intelligence-13.preview.emergentagent.com').rstrip('/')
 # Fall back to frontend .env since backend tests use public URL

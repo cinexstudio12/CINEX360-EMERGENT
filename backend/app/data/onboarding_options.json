@@ -1,0 +1,23 @@
+{
+  "_comment": "Copy and choices for the onboarding interview. evidence_limits is the sentence shown when an answer is skipped or missing. The Growth Score (a later sprint) should read these gaps and lower confidence instead of ignoring them.",
+  "goals": [
+    "More covers on quiet days",
+    "Higher average bill",
+    "More repeat diners",
+    "Better Google rating"
+  ],
+  "peak_day_options": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+  "steps": ["market", "menu", "average_bill", "seating", "service_mix", "peak_days", "goal", "monthly_budget", "pos_csv"],
+  "evidence_limits": {
+    "market": "Currency, time zone and festival set are blank, so later scores cannot place this outlet.",
+    "festival_set": "The calendar has no festival list for this outlet.",
+    "menu": "Content drafts have no dishes or prices to draw from.",
+    "average_bill": "Bill-size comparisons have no baseline.",
+    "seating": "Capacity context is missing.",
+    "service_mix": "The dine-in versus delivery mix is missing.",
+    "peak_days": "The calendar cannot prefer the days this outlet is actually busy.",
+    "goal": "The product cannot tell which outcome matters most.",
+    "monthly_budget": "Offer sizing has no budget ceiling.",
+    "pos_csv": "Repeat diners, covers and before/after results need bills from the POS."
+  }
+}

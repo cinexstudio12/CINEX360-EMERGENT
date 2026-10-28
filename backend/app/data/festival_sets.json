@@ -1,0 +1,40 @@
+{
+  "_comment": "Hand-maintained festival and public-holiday lists. city is empty for a national day. Singapore dates follow the MOM gazette for 2026 (Hari Raya dates were published as subject to confirmation). India lunar dates should be checked before a pilot relies on them. Add a set, then point a preset or an outlet at its id.",
+  "sets": [
+    {
+      "id": "IN-national",
+      "market": "IN",
+      "label": "India — national starter list",
+      "events": [
+        {"city": "", "date": "2026-01-26", "name": "Republic Day"},
+        {"city": "", "date": "2026-03-04", "name": "Holi"},
+        {"city": "", "date": "2026-03-21", "name": "Eid ul-Fitr (subject to moon sighting)"},
+        {"city": "", "date": "2026-08-15", "name": "Independence Day"},
+        {"city": "", "date": "2026-10-02", "name": "Gandhi Jayanti"},
+        {"city": "", "date": "2026-11-08", "name": "Diwali"},
+        {"city": "", "date": "2026-12-25", "name": "Christmas"}
+      ]
+    },
+    {
+      "id": "SG-national",
+      "market": "SG",
+      "label": "Singapore — public holidays 2026",
+      "events": [
+        {"city": "", "date": "2026-01-01", "name": "New Year's Day"},
+        {"city": "", "date": "2026-02-17", "name": "Chinese New Year"},
+        {"city": "", "date": "2026-02-18", "name": "Chinese New Year (day 2)"},
+        {"city": "", "date": "2026-03-21", "name": "Hari Raya Puasa (subject to confirmation)"},
+        {"city": "", "date": "2026-04-03", "name": "Good Friday"},
+        {"city": "", "date": "2026-05-01", "name": "Labour Day"},
+        {"city": "", "date": "2026-05-27", "name": "Hari Raya Haji (subject to confirmation)"},
+        {"city": "", "date": "2026-05-31", "name": "Vesak Day"},
+        {"city": "", "date": "2026-06-01", "name": "Vesak Day (observed)"},
+        {"city": "", "date": "2026-08-09", "name": "National Day"},
+        {"city": "", "date": "2026-08-10", "name": "National Day (observed)"},
+        {"city": "", "date": "2026-11-08", "name": "Deepavali"},
+        {"city": "", "date": "2026-11-09", "name": "Deepavali (observed)"},
+        {"city": "", "date": "2026-12-25", "name": "Christmas Day"}
+      ]
+    }
+  ]
+}

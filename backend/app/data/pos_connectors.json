@@ -1,0 +1,33 @@
+{
+  "_comment": "Which POS connectors an outlet may pick. status 'available' works in this build (CSV). status 'stub' can be saved as the outlet's intended connector but does not sync. A markets value of '*' means every country, which is how CSV stays the fallback when a new market is added. Live connectors are Sprint 6 (F7) and have no credentials here.",
+  "connectors": [
+    {
+      "id": "csv",
+      "label": "CSV upload",
+      "markets": ["*"],
+      "status": "available",
+      "notes": "Owner exports a sales or bills report and uploads it. Column mapping is saved per outlet."
+    },
+    {
+      "id": "petpooja",
+      "label": "Petpooja",
+      "markets": ["IN"],
+      "status": "stub",
+      "notes": "Partner access is not connected. No API calls are made."
+    },
+    {
+      "id": "restroworks",
+      "label": "Restroworks",
+      "markets": ["IN"],
+      "status": "stub",
+      "notes": "Partner access is not connected. No API calls are made."
+    },
+    {
+      "id": "eats365",
+      "label": "Eats365",
+      "markets": ["SG"],
+      "status": "stub",
+      "notes": "Developer portal access is not connected. No API calls are made."
+    }
+  ]
+}

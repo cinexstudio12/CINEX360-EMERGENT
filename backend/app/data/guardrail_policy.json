@@ -1,0 +1,13 @@
+{
+  "_comment": "Phrases a draft is not allowed to carry, matched as case-insensitive substrings. always_block_phrases apply even if the owner deletes them from their own list. starter_banned_claims are copied onto a new outlet and the owner can edit that copy. Discounts are a separate check against the outlet's max discount.",
+  "always_block_phrases": [
+    "refund",
+    "money back",
+    "guaranteed booking",
+    "guaranteed reservation"
+  ],
+  "starter_banned_claims": [
+    "free meal",
+    "complimentary"
+  ]
+}

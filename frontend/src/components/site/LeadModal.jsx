@@ -1,9 +1,8 @@
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import axios from "axios";
 import { X, Check } from "lucide-react";
-import { useLocation, useNavigate } from "react-router-dom";
-
-const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { API } from "@/lib/apiBase";
 const LeadCtx = createContext(null);
 
 const COPY = {
@@ -73,6 +72,7 @@ const LeadModal = ({ type, onClose }) => {
               <div className="mt-7 flex flex-col gap-3">
                 <button className="btn-gold btn-md" onClick={() => { onClose(); nav("/demo"); }} data-testid="login-demo-btn">Open interactive demo</button>
                 <button className="btn-ghost btn-md" onClick={() => open("early_access")} data-testid="login-early-access-btn">Join early access</button>
+                <Link to="/app/login" onClick={onClose} className="text-sm text-center text-[var(--gold-2)]">Pilot owner sign in</Link>
               </div>
             ) : (
               <form onSubmit={submit} className="mt-7 flex flex-col gap-3" data-testid="lead-form">

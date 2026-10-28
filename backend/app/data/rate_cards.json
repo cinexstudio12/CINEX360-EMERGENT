@@ -1,0 +1,21 @@
+{
+  "_comment": "WhatsApp rates are configuration with an effective date. The lookup picks the latest row whose effective_from is on or before the outlet's local date. Do not copy these numbers into code. Figures are the marketing rates quoted for 1 Oct 2026 (India Rs 0.8631, Singapore US$0.0732). Singapore is billed in USD, not SGD. Add a row to change a rate; leave the old row in place so history stays explainable.",
+  "cards": [
+    {
+      "id": "wa-in-marketing-2026-10-01",
+      "market": "IN",
+      "category": "marketing",
+      "rate": "0.8631",
+      "currency": "INR",
+      "effective_from": "2026-10-01"
+    },
+    {
+      "id": "wa-sg-marketing-2026-10-01",
+      "market": "SG",
+      "category": "marketing",
+      "rate": "0.0732",
+      "currency": "USD",
+      "effective_from": "2026-10-01"
+    }
+  ]
+}
