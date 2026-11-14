@@ -14,14 +14,16 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from auth import current_user
+from auth import current_user, require_role
 from db import get_session
 import models
 import pos_ai_map
+import capture
 import pos_photo
 import pos_profile
 
-router = APIRouter(prefix="/pos", tags=["pos"])
+# Importing sales data is for owners and managers; staff work with customers only
+router = APIRouter(prefix="/pos", tags=["pos"], dependencies=[Depends(require_role("owner", "manager"))])
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MAX_ROWS = 5000
@@ -87,7 +89,7 @@ def read_csv(data: bytes) -> List[List[str]]:
 
 
 async def _outlet(session, business_id, outlet_id) -> models.Outlet:
-    q = select(models.Outlet).where(models.Outlet.business_id == business_id)
+    q = select(models.Outlet).where(models.Outlet.business_id == business_id, models.Outlet.archived_at.is_(None))
     if outlet_id:
         outlet = await session.scalar(q.where(models.Outlet.id == outlet_id))
         if outlet is None:
@@ -313,6 +315,12 @@ async def commit_bills(session, user, outlet, bills, *, kind, filename, rows_tot
     except IntegrityError:
         await session.rollback()
         raise HTTPException(status_code=409, detail="These bills were imported at the same moment by someone else. Try again.")
+    # Customers may have claimed some of these bills (receipt QR) before they were imported
+    result["claims_matched"] = await capture.match_claims(session, bid)
+    # Item-level sales use up ingredients, for restaurants that keep recipes and stock
+    if any(b.get("items") for b in bills):
+        import inventory
+        result["stock_usage"] = await inventory.deduct_for_import(session, bid, import_id)
     return result
 
 

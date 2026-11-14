@@ -6,30 +6,40 @@ Tick items off as they are completed and add new ones as they come up.
 ## Accounts & login
 
 - [ ] **Email-sending service**: set up Resend, Postmark or AWS SES (`ap-southeast-1`). Send from our own domain (e.g. `noreply@cinex360.com`) with SPF and DKIM records configured, so mail doesn't land in spam. Email verification and password reset both depend on this.
-- [ ] **Email verification**: new accounts confirm their email before they can use the workspace. This stops sign-ups made with someone else's address.
-- [ ] **Forgot password**: email a single-use reset link that expires after a short time.
-- [ ] **Login rate limiting**: limit repeated failed logins per email and per IP address, to slow down password guessing.
-- [ ] **Session revocation**: be able to sign out a user everywhere, e.g. when a staff member leaves. Build this together with staff accounts and invites. Until then, a session token stays valid for up to `SESSION_DAYS`, even after logout.
+- [x] **Email verification**: built. Set `REQUIRE_EMAIL_VERIFICATION=true` in production so unverified accounts can't use the workspace.
+- [x] **Forgot password**: built (single-use link, only the newest one works).
+- [x] **Login rate limiting**: built. Remove the local `LOGIN_MAX_FAILURES_PER_IP=1000` override in production.
+- [x] **Session revocation**: built (sign out everywhere; removed staff are signed out).
 - [ ] Manual end-to-end test of sign-up → verify → log in → reset password using the real test inbox (ayaysaxena@gmail.com, or `ayaysaxena+<label>@gmail.com` for extra accounts).
 
 ## API security
 
-- [ ] **Protect `GET /api/leads`**: it currently returns every lead (names, emails, businesses) to anyone. Restrict it to internal admins, or remove it.
-- [ ] Decide whether to keep `/docs` and `/openapi.json` public in production; turn them off if not needed.
+- [x] **Protect `GET /api/leads`**: it currently returns every lead (names, emails, businesses) to anyone. Restrict it to internal admins, or remove it. *Done: only emails in ADMIN_EMAILS can list leads.*
+- [x] Decide whether to keep `/docs` and `/openapi.json` public in production; turn them off if not needed. *Done: off in production (DOCS_ENABLED=false).*
 - [ ] Every CRM endpoint must require `auth.current_user` and filter by the user's `business_id`, so one business can never read another's data.
 - [ ] Rate-limit the POS photo endpoint (`POST /api/pos/photo`) per business. Each photo is a paid Claude API call.
-- [ ] Put a request size limit (about 10 MB) in front of the API at the load balancer or Cloud Run level, as well as in the app.
+- [x] Put a request size limit (about 10 MB) in front of the API at the load balancer or Cloud Run level, as well as in the app. *Done: Caddy limits /api requests to 20 MB.*
 
 ## Production configuration
 
-- [ ] `COOKIE_SECURE=true` (the cookie is then only sent over HTTPS).
-- [ ] New, randomly generated `JWT_SECRET` stored in Secret Manager. Never reuse the local one.
+- [x] `COOKIE_SECURE=true` (the cookie is then only sent over HTTPS). *Done: set in deploy/env.template.*
+- [x] New, randomly generated `JWT_SECRET` stored in Secret Manager. Never reuse the local one. *Done: generated on the server by init-env.sh (no Secret Manager on the Oracle pilot).*
 - [ ] `ANTHROPIC_API_KEY` (for POS photo capture) stored in Secret Manager, with a monthly **spend limit** set in the Anthropic Console. Optionally set `POS_PHOTO_MODEL` to change the model (default `claude-opus-5-5`).
-- [ ] **Rename the session cookie from `cnx_session` to `__session`** (`SESSION_COOKIE` in `backend/auth.py`, plus the tests). Firebase Hosting removes every other cookie before forwarding requests to Cloud Run, so without this nobody stays logged in.
-- [ ] `REACT_APP_BACKEND_URL` set to the site's own URL, so `/api` calls go through the Firebase Hosting rewrite (same domain, no CORS needed).
-- [ ] `CORS_ORIGINS` limited to the real site URL (no `*`, no localhost), in case the Cloud Run URL is called directly.
+- [x] **Rename the session cookie from `cnx_session` to `__session`** (`SESSION_COOKIE` in `backend/auth.py`, plus the tests). Firebase Hosting removes every other cookie before forwarding requests to Cloud Run, so without this nobody stays logged in. *Done: not needed: the Oracle pilot doesn't use Firebase Hosting. Still needed if we move to Firebase.*
+- [x] `REACT_APP_BACKEND_URL` set to the site's own URL, so `/api` calls go through the Firebase Hosting rewrite (same domain, no CORS needed). *Done: the production build calls /api on the same domain.*
+- [x] `CORS_ORIGINS` limited to the real site URL (no `*`, no localhost), in case the Cloud Run URL is called directly. *Done: https://cinex360.com only.*
 
-## Hosting & database (Google Cloud, Singapore)
+## Pilot hosting (Oracle Cloud Always Free, Singapore) — see DEPLOY.md
+
+- [x] Docker images, production compose file, Caddy with automatic HTTPS, nightly backups, deploy script. *Done; the whole stack was run and tested locally on 27 October 2026, including a backup restore.*
+- [ ] Oracle account (home region Singapore), Ampere server, Security List ports 80/443.
+- [ ] GoDaddy DNS: `A @` → server IP, `CNAME www` → `cinex360.com`.
+- [ ] Resend: domain verified (SPF/DKIM records in GoDaddy), API key in `backend/.env.production`.
+- [ ] First deploy and the checks in DEPLOY.md step 6 (health, certificate, sign-up email, visitor IPs).
+- [ ] Weekly off-server copy of the backups (or automatic upload to Object Storage).
+- [x] Removed Emergent's analytics and session recording (PostHog) from the website. *Done: it would have recorded owners' screens, including customer data.*
+
+## Hosting & database (Google Cloud, Singapore) — later, if we move off the Oracle pilot
 
 - [ ] Google Cloud project with billing enabled. Check the free trial credit and set a **budget alert**.
 - [ ] **Cloud SQL for PostgreSQL 17** in `asia-southeast1`. Start on `db-f1-micro`, and move to a dedicated-core instance once restaurants use it daily (it has no SLA and ~25 connections).
@@ -46,10 +56,35 @@ Tick items off as they are completed and add new ones as they come up.
 - [ ] Privacy Policy and Terms updated for real accounts and customer data. The current pages describe a prototype that only stores lead-form details.
 - [ ] Marketing consent recorded per customer (when, how, which channel) before any WhatsApp, SMS or email marketing (PDPA).
 - [ ] Check numbers against the Do Not Call (DNC) Registry before sending SMS or calls, where required.
-- [ ] Retention for staged POS uploads (`pos_import_files`). They keep every raw row, including customer names and phone numbers. Delete them automatically after a set period (e.g. 90 days), and include them in PDPA deletion requests.
+- [x] Retention for staged POS uploads (`pos_import_files`). They keep every raw row, including customer names and phone numbers. Delete them automatically after a set period (e.g. 90 days), and include them in PDPA deletion requests. *Done: deleted after 90 days by the data_retention job (STAGED_UPLOAD_DAYS). Still to do: include them in PDPA deletion requests.*
 - [ ] Handle PDPA access and deletion requests: export everything held about a customer, and erase a customer by first setting `visits.customer_id` to NULL (keeps revenue totals), then deleting the customer row (removes their consents and tags too).
 
 ## Website content
 
 - [ ] Remove the "Prototype · Demo data" labels from pages that now show real functionality.
 - [ ] Align the site's messaging with the product direction ("works with your existing POS"). The site currently promotes POS, kitchen display, tables and inventory, which aren't being built yet.
+
+## Messaging, capture and campaigns (added 27 October 2026)
+
+- [ ] **WhatsApp Business Platform**: a Meta Business account, a WhatsApp Business number and approved message templates (welcome voucher, campaigns, monthly summary). Set `WHATSAPP_PROVIDER=meta`, `META_WA_TOKEN`, `META_WA_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN` and **`WHATSAPP_APP_SECRET`** (without the secret, the webhook accepts unsigned requests). Point the webhook at `/api/webhooks/whatsapp`.
+- [ ] **SMS provider** (Twilio, or a Singapore provider with a registered sender ID): `SMS_PROVIDER=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`. Needed for WiFi codes sent by SMS.
+- [ ] Set `MESSAGE_COST_WHATSAPP` / `MESSAGE_COST_SMS` / `MESSAGE_COST_EMAIL` to the real per-message rates, so campaign return is right.
+- [ ] **Do Not Call Registry check** before SMS marketing to Singapore numbers (not built). WhatsApp and email need consent only, which is recorded.
+- [ ] **Inbound email for POS reports**: an inbound service (Postmark, Mailgun, SendGrid) for `INBOUND_EMAIL_DOMAIN`, posting to `/api/webhooks/inbound-email` with the `X-Inbound-Secret` header set to `INBOUND_EMAIL_SECRET`.
+- [x] **Background jobs on Cloud Run**: set `JOBS_ENABLED=false` (instances sleep, so an in-process loop is unreliable), set a random `JOBS_TOKEN`, and add a Cloud Scheduler job calling `POST /api/internal/jobs/run` with the `X-Jobs-Token` header every 15 minutes. *Done: on the Oracle server they run in their own `jobs` container. Use the Cloud Scheduler route only on Cloud Run.*
+- [x] **Client IP behind the load balancer**: public rate limits (sign-up, stamps, claims, feedback, WiFi) and login limits key on the client IP. Make sure `X-Forwarded-For` from Google's front end is used, and can't be spoofed by clients. *Done: Caddy passes the visitor's IP and ignores visitor-supplied X-Forwarded-For. Check on the server after the first deploy (DEPLOY.md, step 6).*
+- [ ] Review the public rate limits (`PUBLIC_MAX_PER_IP_PER_HOUR`, 10 attempts per number per day) once real traffic is seen; a busy restaurant's shared WiFi may need a higher per-IP limit.
+- [ ] **Secrets stored in business settings**: WiFi controller passwords and Square access tokens are in the `businesses.settings` / `pos_sources.config` JSON. Encrypt them (Cloud KMS) or move them to Secret Manager before real restaurants use them. Replace pasted Square tokens with Square OAuth.
+- [x] **Leave `ALLOW_PRIVATE_IMPORT_URLS` unset** in production: it lets POS file links reach private network addresses. *Done: not in deploy/env.template.*
+- [ ] Unsubscribe links are signed with `JWT_SECRET`; changing that secret invalidates links in emails already sent.
+- [ ] Privacy Policy: describe WiFi sign-in data, feedback, stamp cards and campaign measurement (including the randomly held-back control group).
+- [ ] Printed QR materials: have a designer turn the A6 cards into on-brand table cards and stands; check them at print size.
+
+## AI, credits and photos (added 1 November 2026)
+
+- [ ] **Anthropic API key** (`ANTHROPIC_API_KEY`) with a monthly spend limit in the Anthropic Console. Without it, drafts use templates.
+- [ ] **Image service key** (`OPENAI_API_KEY`, model in `IMAGE_MODEL`) with a monthly spend limit. Compare cost per image against the credit prices in `backend/credits.py` before launch.
+- [ ] Decide the monthly credit allowance per plan (`CREDITS_MONTHLY_ALLOWANCE`, 20 for the pilot) and set `ADMIN_EMAILS` so Cinex360 staff can add credits.
+- [ ] **Photos are personal data too** (diners may appear in them): include the photo library in PDPA deletion requests; off-server copies of `deploy/backups/cinex360-media-*.tar.gz` along with the database dumps.
+- [ ] Meta's AI label: when Instagram publishing is connected, mark AI-generated and AI-enhanced images as AI when posting, where Meta requires it.
+- [ ] Review the guardrail defaults (20% / S$10 max discount, 300 campaign messages a week) with the first restaurants.

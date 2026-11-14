@@ -29,7 +29,19 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   }, []);
 
-  const value = useMemo(() => ({ user, loading: user === undefined, login, signup, logout }), [user, login, signup, logout]);
+  // Sign out on every device, including this one
+  const logoutAll = useCallback(async () => {
+    await api.post("/auth/logout-all").catch(() => {});
+    setUser(null);
+  }, []);
+
+  const refresh = useCallback(async () => {
+    const r = await api.get("/auth/me").catch(() => null);
+    setUser(r ? r.data : null);
+  }, []);
+
+  const value = useMemo(() => ({ user, loading: user === undefined, login, signup, logout, logoutAll, refresh, setUser }),
+    [user, login, signup, logout, logoutAll, refresh]);
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
 };
 

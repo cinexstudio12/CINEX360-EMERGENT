@@ -13,6 +13,19 @@ const LegalPage = lazy(() => import("@/pages/FeaturePage").then((m) => ({ defaul
 const NotFound = lazy(() => import("@/pages/FeaturePage").then((m) => ({ default: m.NotFound })));
 const LoginPage = lazy(() => import("@/pages/AuthPages").then((m) => ({ default: m.LoginPage })));
 const SignupPage = lazy(() => import("@/pages/AuthPages").then((m) => ({ default: m.SignupPage })));
+const ForgotPasswordPage = lazy(() => import("@/pages/AuthPages").then((m) => ({ default: m.ForgotPasswordPage })));
+const ResetPasswordPage = lazy(() => import("@/pages/AuthPages").then((m) => ({ default: m.ResetPasswordPage })));
+const VerifyEmailPage = lazy(() => import("@/pages/AuthPages").then((m) => ({ default: m.VerifyEmailPage })));
+const AcceptInvitePage = lazy(() => import("@/pages/AuthPages").then((m) => ({ default: m.AcceptInvitePage })));
+
+const pub = (name) => lazy(() => import("@/pages/PublicPages").then((m) => ({ default: m[name] })));
+const JoinPage = pub("JoinPage");
+const StampPage = pub("StampPage");
+const ClaimPage = pub("ClaimPage");
+const FeedbackPage = pub("FeedbackPage");
+const VoucherPage = pub("VoucherPage");
+const UnsubscribePage = pub("UnsubscribePage");
+const WifiPage = pub("WifiPage");
 
 const Fallback = () => <div className="min-h-screen bg-[var(--bg)]" />;
 
@@ -33,6 +46,17 @@ function App() {
             <Route path="/demo" element={<DemoPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignupPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
+            <Route path="/accept-invite" element={<AcceptInvitePage />} />
+            <Route path="/join/:slug" element={<JoinPage />} />
+            <Route path="/stamp/:slug" element={<StampPage />} />
+            <Route path="/claim/:slug" element={<ClaimPage />} />
+            <Route path="/feedback/:slug" element={<FeedbackPage />} />
+            <Route path="/v/:token" element={<VoucherPage />} />
+            <Route path="/unsubscribe/:token" element={<UnsubscribePage />} />
+            <Route path="/wifi/:slug" element={<WifiPage />} />
             {Object.keys(FEATURE_PAGES).map((p) => <Route key={p} path={p} element={<FeaturePage />} />)}
             <Route path="/legal/:doc" element={<LegalPage />} />
             <Route path="*" element={<NotFound />} />

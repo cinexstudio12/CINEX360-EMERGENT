@@ -8,10 +8,8 @@ import { SOLUTIONS } from "@/data/site";
 import { analyticsService, fmt } from "@/services";
 
 const TOUR = [
-  { k: "Orders", title: "Every order. One screen.", body: "Dine-in, QR, website and every delivery platform arrive in one queue with one workflow.", rows: [["GrabFood #GF-2381", "2× Truffle Burger", "S$34.80", "New"], ["Dine-in T4", "Ribeye, Caesar", "S$67.60", "New"], ["Website #WB-0912", "2× Truffle Pasta", "S$55.70", "Preparing"], ["QR T2", "Wings, 2 drinks", "S$25.30", "Ready"]], module: "orders" },
   { k: "Customers", title: "Know who your best customers are.", body: "Every order builds a profile: visits, spend, favourites and the segment they belong to.", rows: [["Sarah Lim", "VIP · 18 visits", "S$846", "4 days ago"], ["Marcus Tan", "High Spender · 31 visits", "S$1,240", "Yesterday"], ["Daniel Wong", "At Risk · 9 visits", "S$318", "38 days ago"], ["Aisha Rahman", "New · 1 visit", "S$26", "Today"]], module: "customers" },
   { k: "Marketing", title: "Turn customer data into your next sale.", body: "Pick a segment, pick an offer, pick a channel. Then see the revenue each campaign created.", rows: [["20% Comeback Offer", "Inactive 30+ days · WhatsApp", "S$3,920", "Live"], ["Weekend Brunch", "Regulars · Email", "S$6,480", "Live"], ["VIP Tasting Night", "VIP · WhatsApp", "S$4,120", "Done"], ["Birthday Treat", "Birthday month", "S$2,340", "Scheduled"]], module: "marketing" },
-  { k: "Operations", title: "Orders reduce stock automatically.", body: "Inventory, staff and outlets stay in sync with sales — with alerts before problems hit service.", rows: [["Brioche buns", "70 / day", "0 left", "Out of stock"], ["Wagyu patties", "38 / day", "42 pcs", "Low"], ["Avocado", "3 kg / day", "18 kg", "High waste"], ["Oat milk", "9 L / day", "26 L", "OK"]], module: "inventory" },
   { k: "Growth", title: "Data → Action.", body: "Cinex360 tells you what to do today, estimates what it's worth and lets you launch it in one click.", rows: [["Bring back 126 customers", "Inactive 30 days", "S$2,800", "Campaign"], ["Promote Truffle Pasta", "74% margin, low visibility", "S$1,900", "Promotion"], ["Reduce avocado waste", "Excess inventory", "S$340", "Inventory"], ["Weekday 2–5 PM", "Below weekly average", "S$1,500", "Offer"]], module: "home" },
 ];
 
@@ -87,32 +85,6 @@ export const ActionCenter = () => {
   );
 };
 
-export const OpportunityCenter = () => {
-  const opps = analyticsService.opportunities();
-  const total = opps.reduce((s, o) => s + o.value, 0);
-  return (
-    <section className="section" data-testid="opportunity-section">
-      <div className="container-x">
-        <SectionHead eyebrow="Revenue Opportunity Center" title="See where your next revenue can come from." lead="Cinex360 scans customers, menu, delivery, ads, loyalty and hours to estimate where growth is hiding." />
-        <div className="mt-14 grid lg:grid-cols-[1fr_2fr] gap-6">
-          <Reveal className="card-2 p-8 border-[var(--line-gold)] flex flex-col justify-between">
-            <div><p className="eyebrow">Estimated Opportunity</p><p className="mt-6 text-5xl sm:text-6xl font-extrabold tracking-tight num">{fmt.money(total)}</p><p className="mt-2 text-sm text-[var(--text-2)]">per month</p></div>
-            <p className="mt-10 text-xs muted leading-relaxed">Simulated estimate based on demo data and assumptions. Not guaranteed revenue.</p>
-          </Reveal>
-          <div className="grid sm:grid-cols-2 gap-3">
-            {opps.map((o, i) => (
-              <Reveal key={o.name} delay={i * 0.05} className="card p-5 flex items-center justify-between gap-4 hover:border-white/20 transition-colors">
-                <div><p className="font-semibold text-sm">{o.name}</p><p className="text-xs muted mt-1">{o.note}</p></div>
-                <p className="num font-bold text-[var(--gold-2)] shrink-0">{fmt.money(o.value)}</p>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-};
-
 export const Solutions = () => {
   const [id, setId] = useState("restaurant");
   const s = SOLUTIONS.find((x) => x.id === id);
@@ -179,7 +151,7 @@ export const RoiCalculator = () => {
   );
 };
 
-const PLANS = [["Starter", "Single outlet. Orders, CRM, loyalty and the essentials to start the loop."], ["Growth", "Marketing, ads, social, reviews and Cinex AI for brands ready to grow."], ["Multi-Outlet", "Executive analytics, permissions and shared customers across locations."]];
+const PLANS = [["Starter", "Single outlet. CRM, POS data import, loyalty and the essentials to bring customers back."], ["Growth", "WhatsApp, email and SMS campaigns, vouchers, and Meta and Google ad tracking for brands ready to grow."], ["Multi-Outlet", "Executive analytics, team roles and shared customers across locations."]];
 
 export const Pricing = () => {
   const { open } = useLead();

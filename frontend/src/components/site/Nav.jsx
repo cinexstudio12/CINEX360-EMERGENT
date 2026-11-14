@@ -6,7 +6,7 @@ import { Logo } from "./primitives";
 import { useAuth } from "@/auth/AuthContext";
 import { PRODUCT_GROUPS, SOLUTIONS } from "@/data/site";
 
-const LINKS = [["Solutions", "/#solutions"], ["Integrations", "/integrations"], ["Why Cinex360", "/#why"], ["Pricing", "/#pricing"], ["Resources", "/#resources"]];
+const LINKS = [["Solutions", "/#solutions"], ["Integrations", "/integrations"], ["Why Cinex360", "/#why"], ["Pricing", "/#pricing"]];
 
 export const Nav = () => {
   const [scrolled, setScrolled] = useState(false);
@@ -103,9 +103,9 @@ export const HashLink = ({ to, children, ...rest }) => {
 // Centred with framer-motion's x rather than Tailwind's -translate-x-1/2: framer-motion
 // writes its own `transform` for the y animation, which would wipe out the Tailwind one.
 const MegaMenu = ({ onClose }) => (
-  <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: 0.2 }} style={{ x: "-50%" }} className="absolute left-1/2 top-full w-[min(1100px,calc(100vw-48px))] pt-3" data-testid="mega-menu">
+  <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: 0.2 }} style={{ x: "-50%" }} className="absolute left-1/2 top-full w-[min(820px,calc(100vw-48px))] pt-3" data-testid="mega-menu">
     {/* Solid background: a backdrop blur nested inside the header's own blur doesn't render */}
-    <div className="bg-[var(--bg-1)] rounded-2xl border border-white/[0.08] p-8 grid grid-cols-5 gap-6 shadow-[0_30px_80px_rgba(0,0,0,0.6)]">
+    <div className="bg-[var(--bg-1)] rounded-2xl border border-white/[0.08] p-8 grid grid-cols-3 gap-8 shadow-[0_30px_80px_rgba(0,0,0,0.6)]">
       {PRODUCT_GROUPS.map((g) => (
         <div key={g.name}>
           <p className="eyebrow mb-4">{g.name}</p>
@@ -116,7 +116,7 @@ const MegaMenu = ({ onClose }) => (
           </ul>
         </div>
       ))}
-      <div className="col-span-5 mt-2 pt-6 border-t border-white/[0.06] flex items-center justify-between">
+      <div className="col-span-3 mt-2 pt-6 border-t border-white/[0.06] flex items-center justify-between">
         <p className="text-sm text-[var(--text-2)]">Sell → Know → Engage → Grow. <span className="text-white">One platform for F&B.</span></p>
         <div className="flex gap-4 text-sm">
           {SOLUTIONS.slice(0, 4).map((s) => <Link key={s.id} to={s.path} onClick={onClose} className="text-[var(--text-3)] hover:text-white">{s.name}</Link>)}

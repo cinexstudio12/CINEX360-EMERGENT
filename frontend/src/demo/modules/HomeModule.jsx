@@ -25,7 +25,7 @@ export default function HomeModule() {
         <Kpi label="Marketing Revenue" value={fmt.money(k.marketingRevenue)} delta={k.changes.marketingRevenue} testId="kpi-mkt-rev" />
         <Kpi label="Ad Spend" value={fmt.money(k.adSpend)} delta={k.changes.adSpend} testId="kpi-ad-spend" />
         <Kpi label="ROAS" value={`${k.roas.toFixed(1)}x`} delta={k.changes.roas} testId="kpi-roas" />
-        <Kpi label="Estimated Profit" value={fmt.money(k.profit)} delta={k.changes.profit} testId="kpi-profit" />
+        <Kpi label="New Customers" value={fmt.int(k.newCustomers)} delta={5.2} testId="kpi-new-customers" />
       </div>
       <div className="space-y-3">{analyticsService.insights().slice(0, 1).map((i) => <Insight key={i.text} text={i.text} action={i.action} onAction={() => d.go(i.target)} testId="home-insight" />)}</div>
       <div className="grid lg:grid-cols-2 gap-4">
@@ -38,7 +38,7 @@ export default function HomeModule() {
           <div className="grid grid-cols-[1fr_1.2fr] gap-4 items-center"><Donut data={donut} height={180} /><div><p className="text-3xl font-extrabold num">{k.returningPct}%</p><p className="text-xs muted mt-1">returning</p><Legend data={donut} /></div></div>
         </Panel>
       </div>
-      <Panel title="What should I do today?" sub="Data → Action" right={<button className="text-xs text-[var(--gold)]" onClick={() => d.go("ai")}>Ask Cinex AI →</button>} testId="home-actions">
+      <Panel title="What should I do today?" sub="Data → Action" testId="home-actions">
         <div className="grid md:grid-cols-3 gap-3">
           {actions.map((a, i) => (
             <div key={a.id} className="card-2 p-4 flex flex-col"><p className="text-xs text-[var(--gold)] num font-bold">0{i + 1}</p><p className="mt-2 font-semibold text-sm">{a.title}</p><p className="mt-1 text-xs text-[var(--text-3)] flex-1">{a.body}</p><p className="mt-3 text-xs muted">{a.metric}: <span className="text-white num">{a.value}</span></p><button onClick={() => d.go(a.target)} className="btn-ghost btn-sm mt-3 self-start" data-testid={`home-action-${a.id}`}>{a.cta}</button></div>

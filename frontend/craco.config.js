@@ -104,6 +104,13 @@ let webpackConfig = {
       },
     },
   },
+  jest: {
+    configure: { moduleNameMapper: {
+      "^@/(.*)$": "<rootDir>/src/$1",
+      // Jest 27 doesn't read package "exports"; point react-router's subpath at its CommonJS build
+      "^react-router/dom$": "<rootDir>/node_modules/react-router/dist/development/dom-export.js",
+    } },
+  },
   webpack: {
     alias: {
       '@': path.resolve(__dirname, 'src'),

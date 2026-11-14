@@ -1,0 +1,107 @@
+# Cinex360 on one Linux server: PostgreSQL, the API, the job runner, Caddy (HTTPS + website) and nightly backups.
+# Run from this folder: docker compose -f docker-compose.prod.yml up -d --build
+# Settings and secrets are in deploy/.env (created by init-env.sh, never committed).
+
+name: cinex360
+
+x-api: &api
+  build: ../backend
+  image: cinex360-api:latest
+  env_file: ${ENV_FILE:-.env}
+  environment:
+    DATABASE_URL: postgresql+asyncpg://cinex360:${POSTGRES_PASSWORD}@db:5432/cinex360
+  volumes:
+    - media:/app/media
+  restart: unless-stopped
+  logging: &logging
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cinex360
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: cinex360
+      TZ: UTC
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cinex360 -d cinex360"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  # Brings the database schema up to date on every deploy, then exits
+  migrate:
+    <<: *api
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    <<: *api
+    environment:
+      DATABASE_URL: postgresql+asyncpg://cinex360:${POSTGRES_PASSWORD}@db:5432/cinex360
+      # Background jobs run once, in the "jobs" service, not in each API worker
+      JOBS_ENABLED: "false"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # Automatic campaigns, monthly reports, POS imports, stock reminders, data clean-up
+  jobs:
+    <<: *api
+    command: ["python", "jobs.py"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    build: ../frontend
+    image: cinex360-web:latest
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN}
+      WWW_DOMAIN: ${WWW_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api: { condition: service_started }
+    logging: *logging
+
+  # Nightly database dump and photo archive at 3am Singapore time, kept for BACKUP_KEEP_DAYS days, in deploy/backups/
+  backup:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./backups:/backups
+      - ./backup.sh:/backup.sh:ro
+      - media:/media:ro
+    entrypoint: ["sh", "/backup.sh"]
+    depends_on:
+      db: { condition: service_healthy }
+    logging: *logging
+
+volumes:
+  pgdata:
+  media:
+  caddy_data:
+  caddy_config:

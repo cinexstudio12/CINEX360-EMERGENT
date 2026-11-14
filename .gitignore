@@ -90,3 +90,9 @@ credentials.json
 *.key
 .credentials
 frontend/node_modules/.cache/default-development/0.pack
+
+# Production database dumps (on the server)
+deploy/backups/
+
+# Uploaded photos (local development)
+backend/media_store/

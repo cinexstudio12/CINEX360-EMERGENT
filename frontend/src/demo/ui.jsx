@@ -79,11 +79,15 @@ export const Table = ({ cols, rows, onRow, testId, mobileCard }) => (
       </table>
     </div>
     <div className="md:hidden space-y-2">
-      {rows.map((r, i) => (
-        <button key={i} onClick={onRow ? () => onRow(r.raw ?? r) : undefined} className="w-full text-left card-2 p-4 text-sm">
-          {mobileCard ? mobileCard(r) : <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">{r.cells.slice(0, 6).map((c, j) => <div key={j}><p className="text-[10px] uppercase tracking-wider muted">{cols[j]}</p><div className="num">{c}</div></div>)}</div>}
-        </button>
-      ))}
+      {rows.map((r, i) => {
+        // Only clickable rows are buttons, so rows with their own controls (selects, links) stay valid HTML
+        const Row = onRow ? "button" : "div";
+        return (
+          <Row key={i} onClick={onRow ? () => onRow(r.raw ?? r) : undefined} className="block w-full text-left card-2 p-4 text-sm">
+            {mobileCard ? mobileCard(r) : <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">{r.cells.slice(0, 6).map((c, j) => <div key={j}><p className="text-[10px] uppercase tracking-wider muted">{cols[j]}</p><div className="num">{c}</div></div>)}</div>}
+          </Row>
+        );
+      })}
     </div>
   </>
 );

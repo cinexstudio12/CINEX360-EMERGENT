@@ -20,7 +20,7 @@ export default function AdsModule() {
     <div className="space-y-6" data-testid="ads-module">
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div><h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">Advertising</h1><p className="text-sm muted mt-1">Spend where orders come from.</p></div>
-        <div className="flex gap-2 flex-wrap"><Seg options={["All", "Meta Ads", "Google Ads", "TikTok Ads"]} value={plat} onChange={setPlat} testId="ads-platform" /><button className="btn-gold btn-sm" onClick={() => setOpen(true)} data-testid="ads-create-btn">Create Campaign</button></div>
+        <div className="flex gap-2 flex-wrap"><Seg options={["All", "Meta Ads", "Google Ads"]} value={plat} onChange={setPlat} testId="ads-platform" /><button className="btn-gold btn-sm" onClick={() => setOpen(true)} data-testid="ads-create-btn">Create Campaign</button></div>
       </div>
       <p className="tag-demo" data-testid="ads-demo-mode">Demo Mode — advertising APIs not connected</p>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -38,7 +38,7 @@ export default function AdsModule() {
         <div className="text-sm">
           {step === 0 && (
             <div className="space-y-5">
-              <div><p className="text-xs muted mb-2">Platform</p><Seg options={["Meta Ads", "Google Ads", "TikTok Ads"]} value={f.platform} onChange={(p) => setF({ ...f, platform: p })} testId="ad-platform" /></div>
+              <div><p className="text-xs muted mb-2">Platform</p><Seg options={["Meta Ads", "Google Ads"]} value={f.platform} onChange={(p) => setF({ ...f, platform: p })} testId="ad-platform" /></div>
               <div><p className="text-xs muted mb-2">Campaign objective</p><div className="grid grid-cols-2 gap-2">{adsService.objectives().map((o) => <button key={o} onClick={() => setF({ ...f, objective: o })} className={`h-12 rounded-xl border text-sm font-medium transition-colors ${f.objective === o ? "border-[var(--gold)] bg-[var(--gold)]/10" : "border-white/10 hover:border-white/25"}`} data-testid={`ad-objective-${o.toLowerCase().replace(/\s/g, "-")}`}>{o}</button>)}</div></div>
             </div>
           )}

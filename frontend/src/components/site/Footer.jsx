@@ -4,17 +4,16 @@ import { useLead } from "./LeadModal";
 import { HashLink } from "./Nav";
 
 const COLS = [
-  { title: "Product", links: [["Orders", "/orders"], ["CRM", "/crm"], ["Marketing", "/marketing"], ["Analytics", "/analytics"], ["AI", "/ai"], ["Delivery", "/delivery"], ["Inventory", "/inventory"]] },
-  { title: "Solutions", links: [["Restaurants", "/restaurants"], ["Cafés", "/cafes"], ["Cloud Kitchens", "/cloud-kitchens"], ["Multi-outlet", "/multi-outlet"]] },
-  { title: "Integrations", links: [["Integration Center", "/integrations"], ["Delivery platforms", "/delivery"], ["Advertising", "/ads"], ["Reviews", "/reviews"]] },
-  { title: "Resources", links: [["Guides", "/#resources"], ["Blog", "/#resources"], ["Help", "/#resources"], ["Interactive demo", "/demo"]] },
+  { title: "Product", links: [["CRM", "/crm"], ["Loyalty", "/loyalty"], ["Marketing", "/marketing"], ["Ads", "/ads"], ["Analytics", "/analytics"], ["Integrations", "/integrations"]] },
+  { title: "Solutions", links: [["Restaurants", "/restaurants"], ["Cafés", "/cafes"], ["Restaurant groups", "/multi-outlet"]] },
+  { title: "Explore", links: [["Interactive demo", "/demo"], ["Pricing", "/#pricing"]] },
 ];
 
 export const Footer = () => {
   const { open } = useLead();
   return (
     <footer className="border-t border-white/[0.06] bg-[var(--bg)]" data-testid="site-footer">
-      <div className="container-x py-16 sm:py-20 grid gap-12 lg:grid-cols-[1.4fr_repeat(4,1fr)_1fr]">
+      <div className="container-x py-16 sm:py-20 grid gap-12 lg:grid-cols-[1.4fr_repeat(3,1fr)_1fr]">
         <div>
           <LogoLockup className="w-48 rounded-lg" />
           <p className="mt-5 text-sm text-[var(--text-2)] max-w-xs leading-relaxed">The growth operating system for F&B. Sell, know, engage and grow from one place.</p>

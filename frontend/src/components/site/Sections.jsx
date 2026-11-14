@@ -121,9 +121,9 @@ export const HowItWorks = () => (
 );
 
 const CASES = [
-  ["Restaurant Owner", "See every sales channel without switching dashboards.", "Dine-in, delivery, website and QR in one revenue number — with the margin behind each."],
+  ["Restaurant Owner", "Know who my regulars are, and who is slipping away.", "Every bill becomes part of a customer profile, with visits, spend and segment, using the POS you already have."],
   ["Marketing Manager", "Know which campaigns actually generated orders.", "Attribute WhatsApp, email and paid campaigns to real revenue instead of opens and clicks."],
-  ["Operations Manager", "Track outlets, orders and inventory together.", "Compare outlets, watch prep times and get stock alerts before an item is 86'd."],
+  ["Outlet Manager", "See which outlet brings customers back.", "Visits, revenue and returning-customer rates for each outlet, from your own POS data."],
 ];
 
 export const UseCases = () => (
@@ -137,19 +137,6 @@ export const UseCases = () => (
             <p className="mt-6 text-xl font-bold leading-snug">“{h}”</p>
             <p className="mt-4 text-sm text-[var(--text-3)] leading-relaxed">{b}</p>
           </Reveal>
-        ))}
-      </div>
-    </div>
-  </section>
-);
-
-export const Resources = () => (
-  <section className="py-20" id="resources" data-testid="resources-section">
-    <div className="container-x grid md:grid-cols-[1fr_2fr] gap-10 items-start">
-      <div><p className="eyebrow mb-4">Resources</p><h2 className="h3">Guides for growing F&B brands.</h2></div>
-      <div className="grid sm:grid-cols-3 gap-4">
-        {[["Guides", "Playbooks on retention, delivery margins and menu pricing."], ["Blog", "Notes on building the F&B growth operating system."], ["Help", "Setup guides and answers for early-access teams."]].map(([t, b]) => (
-          <div key={t} className="card p-6"><div className="flex items-center justify-between"><p className="font-bold">{t}</p><span className="tag-demo">Coming soon</span></div><p className="mt-3 text-sm text-[var(--text-3)] leading-relaxed">{b}</p></div>
         ))}
       </div>
     </div>

@@ -6,6 +6,7 @@ import { Panel, Pill, Seg, Empty, Table } from "../ui";
 import { fmt } from "@/services";
 import { api, apiError } from "@/lib/api";
 import { fmtDate, fmtDateTime, todayInBusiness } from "@/lib/time";
+import PosAutoImports from "./PosAutoImports";
 
 // POS data: bring sales in from the restaurant's own POS by CSV export, a photo of a report,
 // or (later) a direct integration. Imported bills become visits on the CRM.
@@ -25,9 +26,9 @@ export default function PosModule() {
     <div className="space-y-6" data-testid="pos-module">
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div><h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">POS</h1><p className="text-sm muted mt-1">Bring in sales from the POS you already use.</p></div>
-        {d.workspace && <Seg options={[["import", "Import"], ["history", "History"], ["integrations", "Integrations"]]} value={tab} onChange={d.setTab} testId="pos-tab" />}
+        {d.workspace && <Seg options={[["import", "Import"], ["auto", "Automatic"], ["history", "History"], ["integrations", "Integrations"]]} value={tab} onChange={d.setTab} testId="pos-tab" />}
       </div>
-      {!d.workspace ? <SignedOut /> : tab === "history" ? <History /> : tab === "integrations" ? <Integrations /> : <Import onDone={() => d.setTab("history")} />}
+      {!d.workspace ? <SignedOut /> : tab === "history" ? <History /> : tab === "integrations" ? <Integrations /> : tab === "auto" ? <PosAutoImports /> : <Import onDone={() => d.setTab("history")} />}
     </div>
   );
 }
@@ -460,7 +461,7 @@ const Integrations = () => {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-[var(--text-2)] max-w-2xl">Direct connections pull sales from your POS automatically. None are live yet: request yours so we know which to build first. Until then, use CSV upload or a photo.</p>
+      <p className="text-sm text-[var(--text-2)] max-w-2xl">Square connects directly under Automatic. For other POS systems, request a direct connection so we know which to build next; meanwhile an emailed report or a daily file link works with any POS.</p>
       {err && <p className="text-sm text-[var(--err)]" role="alert">{err}</p>}
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3" data-testid="pos-integrations">
         {(list || []).map((p) => (

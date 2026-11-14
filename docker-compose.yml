@@ -19,5 +19,14 @@ services:
       timeout: 5s
       retries: 10
 
+  # Catches every email the app sends locally; read them at http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: cinex360-mailpit
+    restart: unless-stopped
+    ports:
+      - "8025:8025"   # web inbox and API
+      - "1025:1025"   # SMTP
+
 volumes:
   cinex360-pg-data:

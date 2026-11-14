@@ -6,8 +6,8 @@ import { Nav } from "@/components/site/Nav";
 import { Footer } from "@/components/site/Footer";
 import { Hero } from "@/components/site/Hero";
 import { Reveal, SectionHead } from "@/components/site/primitives";
-import { ConnectivityStrip, StorySection, LoopSection, HowItWorks, UseCases, Resources, FinalCta } from "@/components/site/Sections";
-import { ProductTour, ActionCenter, OpportunityCenter, Solutions, RoiCalculator, Pricing } from "@/components/site/Interactive";
+import { ConnectivityStrip, StorySection, LoopSection, HowItWorks, UseCases, FinalCta } from "@/components/site/Sections";
+import { ProductTour, ActionCenter, Solutions, RoiCalculator, Pricing } from "@/components/site/Interactive";
 
 const DemoShell = lazy(() => import("@/demo/DemoShell").then((m) => ({ default: m.DemoShell })));
 
@@ -34,13 +34,11 @@ export default function HomePage() {
           </div>
         </section>
         <ActionCenter />
-        <OpportunityCenter />
         <HowItWorks />
         <Solutions />
         <RoiCalculator />
         <Pricing />
         <UseCases />
-        <Resources />
         <FinalCta />
       </main>
       <Footer />

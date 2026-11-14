@@ -2,7 +2,7 @@
 
 Everything runs locally (PostgreSQL in Docker, FastAPI backend, React frontend) until the product works end to end and is covered by tests. Then it moves to Google Cloud in Singapore. Pre-launch requirements are tracked separately in [GO_LIVE.md](GO_LIVE.md).
 
-**Product focus:** CRM and marketing for F&B businesses, working alongside the restaurant's existing POS: capture customers, record visits and spend, run campaigns, and show which marketing brings customers back.
+**Product focus:** a marketing and customer-growth app for **small restaurants**, working alongside their existing POS. It captures customers (QR sign-up, WhatsApp, stamp card, WiFi), brings them back with campaigns, and proves the revenue earned. No ordering, kitchen or payment features. The detailed feature plan is in [TODO.md](TODO.md). Before building beyond Phase 1, **validate with 10–15 small restaurant owners**: how they get customers back today, what they'd pay, and which POS they use.
 
 ## Where we are (October 2026)
 
@@ -10,12 +10,20 @@ Everything runs locally (PostgreSQL in Docker, FastAPI backend, React frontend) 
 |---|---|
 | Marketing website + demo tour (`/demo`) | Done. Sample data only, shown to every visitor |
 | PostgreSQL (local, Docker) + Alembic migrations | Done |
-| Sign-up / login / logout (one owner per business) | Done. No email verification, password reset or staff accounts yet |
-| Workspace (`/` when signed in) | Home, POS, Customers and Settings use real data; other modules show "Coming soon" |
+| Accounts and team (Phase 1) | Done. Email verification, forgot/reset/change password, login rate limits, staff invitations with owner/manager/staff roles, sign out everywhere, outlets. Mailpit catches email locally |
+| Workspace (`/` when signed in) | 12 modules, all on real data: Home, Counter, Customers, Capture, Marketing, Analytics, Ads, POS, Inventory, Integrations, Settings. Staff see Home, Counter, Customers and Settings |
+| Customer capture (TODO 2) | Done. QR sign-up per placement with tagged links, WhatsApp opt-in webhook, vouchers with rules, digital stamp card with a daily code, receipt claims, feedback, printable cards, guest WiFi portal (UniFi, Omada, generic) |
+| Campaigns and results (TODO 4) | Done. Ready-made campaigns, consent and frequency checks, unique vouchers, control groups with a confidence range, costs and return, before-and-after, ad spend import, monthly report emailed on the 1st |
+| Automatic POS imports (TODO 1) | Done. Daily file link, emailed reports, Square connector |
+| Menu, recipes, stock (TODO 5) | Done as an optional module: menu CSV/photo, recipes and bulk upload, stock ledger, usage from sales or typical sales, forecast, reorder reminders, supplier order emails |
+| Messaging | WhatsApp (Meta Cloud API), SMS (Twilio) and email are wired up, but WhatsApp and SMS only log messages until accounts are connected |
+| Background jobs | In-process loop locally; `POST /api/internal/jobs/run` for Cloud Scheduler in production |
+| Scope cleanup (October 2026) | Removed everything not on this roadmap: social media, reviews, competitor intelligence, AI assistant, TikTok ads, kitchen display, delivery hub, online/QR ordering, staff shifts, accounting, and empty resources pages. Orders, Menu and Inventory are also removed until item-level POS data exists (Phase 6) |
 | Customers (CRM) | Add, search, segments, visits, consent, tags, delete (PDPA erasure) |
 | POS data import | **Adaptive importer** for CSV and Excel from any layout: automatic column and date-order detection, line items grouped into bills, preview before saving, remembered layouts, customers recognised by phone, email or POS ID. Also typed-in day totals, import history with undo, and integration requests. Photo reading and the AI mapping fallback are built but need an Anthropic API key |
-| Tests | 41 backend tests, but they run against a live server and the dev database. No unit tests, frontend tests or CI |
-| Version control | **Nothing committed since the Emergent export** |
+| Tests | 192 backend tests (unit, integration on a throw-away `cinex360_test` database, plus the older live-server tests); 21 frontend Jest tests; Playwright browser walkthroughs for every flow (kept outside the repo for now). No CI yet |
+| Hosting | Production setup ready for the pilot on **Oracle Cloud Always Free** (Singapore): Docker, Caddy with HTTPS, nightly backups, one-command deploy. See [DEPLOY.md](DEPLOY.md). Domain `cinex360.com` (GoDaddy). Google Cloud stays the option for later |
+| Version control | One commit (`1ec70d7`) on branch `local-crm-pos`; everything since is uncommitted |
 
 ## How we work (applies to every phase)
 
@@ -102,8 +110,8 @@ The CRM is only as good as the identities it captures, since most POS bills don'
 2. **Printable QR codes** for each outlet.
 3. **Import customers from CSV**, for lists exported from other systems.
 4. **A quick counter screen** for staff: type a phone number and bill amount to record a visit in a few seconds.
-5. **Make photo reading work for real** by adding the API key. Test it with real Z-reports and receipts, and decide on the model (Opus 5.5, or the cheaper Sonnet 5.5).
-6. **Excel (.xlsx) support** for POS imports.
+5. **More capture methods** (details in TODO.md, section 2): WhatsApp opt-in, digital stamp card, receipt claim, delivery bag inserts, feedback QR, and later guest WiFi sign-up.
+6. **Make photo reading work for real** by adding the API key. Test it with real Z-reports and receipts, and decide on the model (Opus 5.5, or the cheaper Sonnet 5.5).
 
 ## Phase 3: Real dashboard
 
@@ -127,7 +135,12 @@ The CRM is only as good as the identities it captures, since most POS bills don'
    - one redemption per code, enforced by the database.
 3. **WhatsApp** through Meta's WhatsApp Business Platform: approved message templates, sending, delivery and read status.
 4. **Email and SMS** campaigns. SMS includes the Do Not Call Registry check.
-5. **Campaign results:** redemptions, revenue brought back and return on spend.
+5. **Ready-made campaigns:** win-back, birthday, quiet hours, VIP thank-you, welcome offer.
+6. **Measuring results** (details in TODO.md, section 4):
+   - revenue from redemptions with the bill amount;
+   - before-and-after from POS data;
+   - **control groups** to prove the campaign caused the visits;
+   - costs, return, and an automatic **monthly results report** for the owner (which also serves as the agency client report).
 
 ## Phase 5: Ads and attribution
 
@@ -140,7 +153,7 @@ The CRM is only as good as the identities it captures, since most POS bills don'
 1. Follow up the integration requests collected in the POS tab. Contact AZ Digital (VIVIPOS) and Qashier about data access.
 2. **Xero daily-sales connector:** works for any POS that already syncs to Xero.
 3. **First direct POS connector**, for whichever POS the early customers use most. Square has a public API if any of them use it.
-4. Once item-level data exists, bring the **Orders**, **Menu** and **Inventory** modules into the workspace.
+4. **Parked:** menu, recipes and inventory reminders (TODO.md, section 5) come back only if owners ask for them. QR ordering is not planned.
 
 ## Phase 7: Production on Google Cloud
 

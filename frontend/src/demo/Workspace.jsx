@@ -10,23 +10,21 @@ import { api } from "@/lib/api";
 // the populated sample business lives in the demo tour (/demo).
 
 // Modules that run on real data in the workspace; the rest show <ComingSoon />
-export const LIVE_MODULES = ["home", "pos", "customers", "settings"];
+export const LIVE_MODULES = ["home", "counter", "customers", "capture", "marketing", "analytics", "ads", "pos", "inventory", "integrations", "settings"];
 
 const SOON = {
-  orders: "Orders from your POS and delivery platforms will appear here once a POS integration is connected. Until then, bring bills in from POS → Import.",
-  marketing: "Campaigns to your customers over WhatsApp, SMS and email, with the revenue each one brings back.",
-  social: "Plan and schedule posts for Instagram and Facebook.",
-  ads: "Meta and Google ad spend pulled in daily, with return on spend per campaign.",
-  reviews: "Google and delivery-app reviews in one place, with suggested replies.",
-  menu: "Which dishes earn the most and which to promote, from item-level POS data.",
-  inventory: "Stock levels and alerts, once item-level POS data is connected.",
-  analytics: "Revenue, customer and marketing reports across your outlets.",
-  competitors: "How nearby competitors are rated and priced.",
-  integrations: "Connections to delivery platforms, ad accounts and messaging. POS connections are under POS → Integrations.",
-  ai: "Ask questions about your business in plain English, answered from your own data.",
+  marketing: "Campaigns to your customers over WhatsApp, SMS and email, and vouchers that show the revenue each campaign brings back.",
+  ads: "Meta and Google ad spend pulled in daily, with the cost of each new customer and the return on spend.",
+  analytics: "Revenue, visits, returning customers and marketing results across your outlets, from your own data.",
+  integrations: "Connections to ad accounts, messaging and delivery platforms. POS connections are under POS → Integrations.",
 };
 
-export const ComingSoon = ({ id, label }) => (
+export const ComingSoon = ({ id, label, staffOnly }) => staffOnly ? (
+  <div className="space-y-6" data-testid="pos-staff-blocked">
+    <div><h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">{label}</h1></div>
+    <Panel title="Not available for your role"><p className="text-sm text-[var(--text-2)]">Only owners and managers can use {label}. Ask the owner if you need access.</p></Panel>
+  </div>
+) : (
   <div className="space-y-6" data-testid="coming-soon">
     <div><h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">{label}</h1></div>
     <Panel title="Coming soon" right={<Pill>Not live yet</Pill>}>
@@ -41,16 +39,28 @@ export const WorkspaceHome = () => {
   const d = useDemo();
   const [summary, setSummary] = useState(null);
   const [imports, setImports] = useState(null);
+  const [capture, setCapture] = useState(null);
+  const [campaigns, setCampaigns] = useState(null);
+  const manager = ["owner", "manager"].includes(d.user?.role);
 
   useEffect(() => {
     api.get("/customers/summary").then((r) => setSummary(r.data)).catch(() => setSummary(false));
+    if (!manager) return;
     api.get("/pos/imports").then((r) => setImports(r.data)).catch(() => setImports(false));
-  }, []);
+    api.get("/capture/summary").then((r) => setCapture(r.data)).catch(() => setCapture(false));
+    api.get("/campaigns").then((r) => setCampaigns(r.data)).catch(() => setCampaigns(false));
+  }, [manager]);
 
   const money = (n) => (n == null ? "—" : fmt.money(n, n % 1 ? 2 : 0));
   const steps = [
     { done: summary && summary.total > 0, title: "Add your first customer", text: "Start your customer list from the counter or a sign-up form.", go: () => d.go("customers") },
-    { done: imports && imports.length > 0, title: "Import sales from your POS", text: "Upload a CSV export or snap a photo of your end-of-day report.", go: () => d.go("pos") },
+    ...(manager ? [
+      { done: capture && capture.vouchers_issued > 0, title: "Put a sign-up QR code on your tables", text: "Customers scan it for 10% off their next visit, and join your list.", go: () => d.go("capture") },
+      { done: campaigns && campaigns.some((c) => c.last_run_at), title: "Switch on a win-back campaign", text: "Customers you haven't seen for 30 days get an offer to come back, automatically.", go: () => d.go("marketing") },
+      { done: imports && imports.length > 0, title: "Import sales from your POS", text: "Upload a CSV export or snap a photo of your end-of-day report.", go: () => d.go("pos") },
+    ] : [
+      { done: false, title: "Record visits at the counter", text: "Type the customer's number and bill amount, and redeem their vouchers.", go: () => d.go("counter") },
+    ]),
   ];
 
   return (
@@ -89,29 +99,38 @@ export const WorkspaceHome = () => {
   );
 };
 
-export const WorkspaceSettings = () => {
+export { WorkspaceSettings } from "./WorkspaceSettings";
+
+// Shown at the top of the workspace until the signed-in user confirms their email
+// Shown instead of the workspace modules until the email is confirmed, when the server requires it
+export const ConfirmEmailFirst = () => (
+  <div className="space-y-6" data-testid="confirm-email-first">
+    <div><h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">Confirm your email to get started</h1></div>
+    <Panel>
+      <p className="text-sm text-[var(--text-2)] max-w-xl leading-relaxed">Open the link we emailed you to unlock your workspace. It keeps your customers' data safe by making sure this account really belongs to you.</p>
+      <p className="text-sm muted mt-3">Can't find it? Check your spam folder, or use "Resend email" above.</p>
+    </Panel>
+  </div>
+);
+
+export const VerifyBanner = () => {
   const d = useDemo();
-  const [outlets, setOutlets] = useState(null);
-  useEffect(() => { api.get("/outlets").then((r) => setOutlets(r.data)).catch(() => setOutlets([])); }, []);
-  const u = d.user;
+  const [state, setState] = useState("idle");
+  const [msg, setMsg] = useState("");
+  if (!d.user || d.user.email_verified) return null;
+  const resend = async () => {
+    setState("sending");
+    try {
+      await api.post("/auth/resend-verification");
+      setState("sent"); setMsg(`Sent to ${d.user.email}.`);
+    } catch (ex) {
+      setState("idle"); setMsg(ex?.response?.data?.detail || "Couldn't send it. Try again.");
+    }
+  };
   return (
-    <div className="space-y-6" data-testid="workspace-settings">
-      <div><h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">Settings</h1><p className="text-sm muted mt-1">Your account and outlets.</p></div>
-      <div className="grid lg:grid-cols-2 gap-4">
-        <Panel title="Account">
-          <ul className="text-sm space-y-3">
-            {[["Name", u.full_name], ["Email", u.email], ["Role", u.role[0].toUpperCase() + u.role.slice(1)], ["Business", u.business.name], ["Currency", "SGD"], ["Timezone", "Asia/Singapore"]].map(([k, v]) => (
-              <li key={k} className="flex justify-between gap-4 border-b border-white/[0.06] pb-2"><span className="muted">{k}</span><span className="text-right">{v}</span></li>
-            ))}
-          </ul>
-        </Panel>
-        <Panel title="Outlets" sub="Visits and imports are recorded per outlet">
-          {outlets === null ? <p className="text-sm muted">Loading…</p> : (
-            <ul className="text-sm space-y-2" data-testid="ws-outlets">{outlets.map((o) => <li key={o.id} className="card-2 px-4 py-3 flex justify-between"><span>{o.name}</span><Pill tone="ok">Active</Pill></li>)}</ul>
-          )}
-          <p className="text-xs muted mt-4">Adding more outlets and inviting staff is coming soon.</p>
-        </Panel>
-      </div>
+    <div className="mb-6 card-2 border-[var(--line-gold)] px-4 py-3 flex items-center justify-between gap-3 flex-wrap text-sm" role="status" data-testid="verify-banner">
+      <span>Please confirm your email address. We sent a link to <span className="text-white">{d.user.email}</span>.{msg && <span className="muted"> {msg}</span>}</span>
+      <button className="btn-ghost btn-sm" disabled={state !== "idle"} onClick={resend} data-testid="verify-resend">{state === "sending" ? "Sending…" : state === "sent" ? "Sent" : "Resend email"}</button>
     </div>
   );
 };

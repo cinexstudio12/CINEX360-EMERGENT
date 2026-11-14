@@ -1,31 +1,45 @@
 import { lazy, Suspense, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, BarChart3, Bot, Boxes, ChevronLeft, ChevronRight, ClipboardList, Home, LogOut, Megaphone, MoreHorizontal, Plug, Radar, Settings, Share2, ShoppingBag, Sparkles, Star, Target, UtensilsCrossed, Users, X } from "lucide-react";
+import {
+  ArrowLeft, BarChart3, Boxes, CalendarDays, ChevronLeft, ChevronRight, Home, Image, LogOut, Megaphone, MoreHorizontal, Plug,
+  Settings, ShoppingBag, Star, Sun, Target, Users, X,
+} from "lucide-react";
 import { Logo } from "@/components/site/primitives";
 import { DemoProvider, useDemo } from "./DemoContext";
 import { OUTLETS, DATE_RANGES } from "@/data/demo";
-import { AiAssistant } from "./modules/AiAssistant";
 import { useAuth } from "@/auth/AuthContext";
-import { ComingSoon, LIVE_MODULES, WorkspaceHome, WorkspaceSettings } from "./Workspace";
+import { ConfirmEmailFirst, VerifyBanner, WorkspaceSettings } from "./Workspace";
+import NotificationsBell from "./NotificationsBell";
+import { labelOf, resolveModule, WORKSPACE_MORE, WORKSPACE_NAV, workspaceAllowed } from "./workspaceNav";
+
+// --- Demo tour (sample restaurant) ----------------------------------------------------------------
 
 export const MODULES = [
-  ["home", "Home", Home], ["orders", "Orders", ClipboardList], ["pos", "POS", ShoppingBag], ["customers", "Customers", Users], ["marketing", "Marketing", Megaphone],
-  ["social", "Social", Share2], ["ads", "Ads", Target], ["reviews", "Reviews", Star], ["menu", "Menu", UtensilsCrossed], ["inventory", "Inventory", Boxes],
-  ["analytics", "Analytics", BarChart3], ["competitors", "Competitors", Radar], ["integrations", "Integrations", Plug], ["ai", "AI Assistant", Bot], ["settings", "Settings", Settings],
+  ["home", "Home", Home], ["pos", "POS", ShoppingBag], ["customers", "Customers", Users], ["marketing", "Marketing", Megaphone],
+  ["ads", "Ads", Target], ["analytics", "Analytics", BarChart3], ["integrations", "Integrations", Plug], ["settings", "Settings", Settings],
 ];
-// Workspace sidebar: live modules first, then everything that isn't built yet
-const LIVE = LIVE_MODULES.map((id) => MODULES.find((m) => m[0] === id));
-const SOON = MODULES.filter(([id]) => !LIVE_MODULES.includes(id));
-
 const VIEWS = {
-  home: lazy(() => import("./modules/HomeModule")), orders: lazy(() => import("./modules/OrdersModule")), pos: lazy(() => import("./modules/PosModule")),
-  customers: lazy(() => import("./modules/CustomersModule")), marketing: lazy(() => import("./modules/MarketingModule")), social: lazy(() => import("./modules/SocialModule")),
-  ads: lazy(() => import("./modules/AdsModule")), reviews: lazy(() => import("./modules/ReviewsModule")), menu: lazy(() => import("./modules/MenuModule")),
-  inventory: lazy(() => import("./modules/InventoryModule")), analytics: lazy(() => import("./modules/AnalyticsModule")), competitors: lazy(() => import("./modules/CompetitorsModule")),
-  integrations: lazy(() => import("./modules/IntegrationsModule")), ai: lazy(() => import("./modules/AiModule")), settings: lazy(() => import("./modules/SettingsModule")),
+  home: lazy(() => import("./modules/HomeModule")), pos: lazy(() => import("./modules/PosModule")),
+  customers: lazy(() => import("./modules/CustomersModule")), marketing: lazy(() => import("./modules/MarketingModule")),
+  ads: lazy(() => import("./modules/AdsModule")), analytics: lazy(() => import("./modules/AnalyticsModule")),
+  integrations: lazy(() => import("./modules/IntegrationsModule")), settings: lazy(() => import("./modules/SettingsModule")),
 };
-const WORKSPACE_VIEWS = { home: WorkspaceHome, settings: WorkspaceSettings, customers: VIEWS.customers, pos: VIEWS.pos };
+
+// --- Workspace (the signed-in restaurant, real data only) ------------------------------------------
+
+const ICONS = {
+  today: Sun, calendar: CalendarDays, content: Image, diners: Users, reviews: Star, results: BarChart3, settings: Settings,
+  pos: ShoppingBag, inventory: Boxes, integrations: Plug,
+};
+const sections = (name) => lazy(() => import("./modules/Sections").then((m) => ({ default: m[name] })));
+const WORKSPACE_VIEWS = {
+  today: lazy(() => import("./modules/TodayLive")), calendar: lazy(() => import("./modules/CalendarLive")),
+  content: lazy(() => import("./modules/ContentLive")), diners: sections("Diners"), reviews: lazy(() => import("./modules/ReviewsLive")),
+  results: sections("Results"), settings: WorkspaceSettings, pos: VIEWS.pos, inventory: lazy(() => import("./modules/InventoryLive")),
+  integrations: lazy(() => import("./modules/IntegrationsLive")), onboarding: lazy(() => import("./modules/OnboardingLive")),
+};
+const withIcon = ([id, label]) => [id, label, ICONS[id]];
 
 // workspace=true: the signed-in user's own business, real data only.
 // workspace=false: the demo tour with the fictional, fully populated sample restaurant.
@@ -37,27 +51,34 @@ export const DemoShell = ({ initialModule, initialTab, embedded = false, workspa
 
 const Shell = ({ embedded }) => {
   const d = useDemo();
-  const label = MODULES.find((m) => m[0] === d.module)?.[1] || "Home";
-  let content;
-  if (!d.workspace) {
-    const View = VIEWS[d.module] || VIEWS.home;
-    content = <View />;
-  } else if (WORKSPACE_VIEWS[d.module]) {
-    const View = WORKSPACE_VIEWS[d.module];
-    content = <View />;
-  } else {
-    content = MODULES.some((m) => m[0] === d.module) ? <ComingSoon id={d.module} label={label} /> : <WorkspaceHome />;
-  }
+  // Older names (home, counter, capture...) and screens staff can't use go to their new place
+  const [wsModule, wsTab] = d.workspace ? resolveModule(d.module, d.tab === "__more" ? null : d.tab, d.user) : [d.module, d.tab];
+  useEffect(() => {
+    if (d.workspace && wsModule !== d.module) d.go(wsModule, wsTab);
+  }, [d.workspace, d.module, wsModule, wsTab]); // eslint-disable-line
   useEffect(() => { if (window.innerWidth < 1280) d.setCollapsed(true); }, []); // eslint-disable-line
 
-  const navButton = ([id, label, Icon], soon = false) => {
-    const on = d.module === id;
+  let content, label;
+  if (!d.workspace) {
+    label = MODULES.find((m) => m[0] === d.module)?.[1] || "Home";
+    const View = VIEWS[d.module] || VIEWS.home;
+    content = <View />;
+  } else {
+    label = labelOf(wsModule);
+    const View = WORKSPACE_VIEWS[wsModule];
+    content = d.user?.verification_required && wsModule !== "settings" ? <ConfirmEmailFirst /> : <View />;
+  }
+
+  const navButton = ([id, label, Icon]) => {
+    const on = (d.workspace ? wsModule : d.module) === id;
     return (
-      <button key={id} onClick={() => d.go(id)} title={soon ? `${label} (coming soon)` : label} className={`w-full flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${on ? "bg-white/[0.06] text-white" : soon ? "text-[var(--text-3)] hover:text-[var(--text-2)] hover:bg-white/[0.03]" : "text-[var(--text-2)] hover:text-white hover:bg-white/[0.03]"} ${d.collapsed ? "justify-center" : ""}`} data-testid={`sidebar-${id}`}>
+      <button key={id} onClick={() => d.go(id)} title={label} className={`w-full flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${on ? "bg-white/[0.06] text-white" : "text-[var(--text-2)] hover:text-white hover:bg-white/[0.03]"} ${d.collapsed ? "justify-center" : ""}`} data-testid={`sidebar-${id}`}>
         <Icon size={17} className={on ? "text-[var(--gold)]" : ""} />{!d.collapsed && <span>{label}</span>}
       </button>
     );
   };
+  const mainNav = WORKSPACE_NAV.filter(([id]) => workspaceAllowed(d.user, id)).map(withIcon);
+  const moreNav = WORKSPACE_MORE.filter(([id]) => workspaceAllowed(d.user, id)).map(withIcon);
 
   return (
     <div className={`flex bg-[var(--bg)] text-white ${embedded ? "min-h-[720px] rounded-2xl overflow-hidden border border-white/[0.08]" : "min-h-screen"}`} data-testid="demo-shell">
@@ -69,11 +90,11 @@ const Shell = ({ embedded }) => {
         <nav className="flex-1 overflow-y-auto px-2.5 py-2 space-y-0.5">
           {d.workspace ? (
             <>
-              {LIVE.map((m) => navButton(m))}
-              {!d.collapsed ? <p className="px-3 pt-5 pb-1 text-[10px] uppercase tracking-wider muted">Coming soon</p> : <div className="my-3 border-t border-white/[0.06]" />}
-              {SOON.map((m) => navButton(m, true))}
+              {mainNav.map(navButton)}
+              {moreNav.length > 0 && (!d.collapsed ? <p className="px-3 pt-5 pb-1 text-[10px] uppercase tracking-wider muted">More tools</p> : <div className="my-3 border-t border-white/[0.06]" />)}
+              {moreNav.map(navButton)}
             </>
-          ) : MODULES.map((m) => navButton(m))}
+          ) : MODULES.map(navButton)}
         </nav>
         {!d.collapsed && (
           <div className="p-4 border-t border-white/[0.06]">
@@ -89,19 +110,13 @@ const Shell = ({ embedded }) => {
         <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-24 md:pb-8 max-w-[1400px] w-full mx-auto">
           <Suspense fallback={<div className="h-64 grid place-items-center text-sm muted">Loading…</div>}>
             <AnimatePresence mode="wait">
-              <motion.div key={d.module} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>{content}</motion.div>
+              <motion.div key={d.workspace ? wsModule : d.module} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>{d.workspace && <VerifyBanner />}{content}</motion.div>
             </AnimatePresence>
           </Suspense>
         </main>
-        <BottomNav />
+        <BottomNav mainNav={mainNav} moreNav={moreNav} current={d.workspace ? wsModule : d.module} />
       </div>
 
-      {!d.workspace && (
-        <>
-          <button onClick={() => d.setAiOpen(true)} className={`${embedded ? "absolute" : "fixed"} bottom-20 md:bottom-6 right-4 md:right-6 z-40 btn-gold h-11 pl-4 pr-5 text-sm shadow-[0_10px_40px_rgba(212,175,55,0.3)]`} data-testid="ask-cinex-ai-btn"><Sparkles size={16} /> Ask Cinex AI</button>
-          <AiAssistant embedded={embedded} />
-        </>
-      )}
       <AnimatePresence>{d.toast && <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className={`${embedded ? "absolute" : "fixed"} bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-full bg-white text-black text-sm font-medium px-5 py-2.5 shadow-xl`} data-testid="demo-toast">{d.toast}</motion.div>}</AnimatePresence>
     </div>
   );
@@ -112,6 +127,7 @@ const TopBar = ({ embedded, label }) => {
   const { logout } = useAuth();
   const nav = useNavigate();
   const onLogout = async () => { await logout(); nav("/", { replace: true }); };
+  const manager = ["owner", "manager"].includes(d.user?.role);
   return (
     <header className="sticky top-0 z-30 glass border-b border-white/[0.06]" data-testid="demo-topbar">
       <div className="flex flex-wrap items-center gap-3 px-4 sm:px-6 lg:px-8 h-auto min-h-16 py-3">
@@ -130,6 +146,7 @@ const TopBar = ({ embedded, label }) => {
             </select>
           </>
         )}
+        {d.workspace && manager && !d.user?.verification_required && <NotificationsBell />}
         {!embedded && (d.workspace
           ? <button onClick={onLogout} className="btn-ghost btn-sm" data-testid="workspace-logout-btn"><LogOut size={14} /> Log out</button>
           : d.user
@@ -140,25 +157,24 @@ const TopBar = ({ embedded, label }) => {
   );
 };
 
-const BOTTOM_DEMO = ["home", "orders", "marketing", "analytics"];
-const BottomNav = () => {
+const BOTTOM_DEMO = ["home", "customers", "marketing", "analytics"];
+const BottomNav = ({ mainNav, moreNav, current }) => {
   const d = useDemo();
-  const ids = d.workspace ? LIVE_MODULES : BOTTOM_DEMO;
-  const bottom = ids.map((id) => MODULES.find((m) => m[0] === id));
+  const bottom = d.workspace ? mainNav.slice(0, 4) : BOTTOM_DEMO.map((id) => MODULES.find((m) => m[0] === id));
+  const more = d.workspace ? [...mainNav.slice(4), ...moreNav] : MODULES.filter(([id]) => !BOTTOM_DEMO.includes(id));
   return (
     <>
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 glass border-t border-white/[0.08] grid grid-cols-5" data-testid="demo-bottom-nav">
         {bottom.map(([id, label, Icon]) => (
-          <button key={id} onClick={() => d.go(id)} className={`flex flex-col items-center gap-1 py-2.5 text-[10px] ${d.module === id ? "text-[var(--gold)]" : "text-[var(--text-3)]"}`} data-testid={`bottom-nav-${id}`}><Icon size={20} />{label}</button>
+          <button key={id} onClick={() => d.go(id)} className={`flex flex-col items-center gap-1 py-2.5 text-[10px] ${current === id ? "text-[var(--gold)]" : "text-[var(--text-3)]"}`} data-testid={`bottom-nav-${id}`}><Icon size={20} />{label}</button>
         ))}
-        <button onClick={() => d.setTab(d.tab === "__more" ? null : "__more")} className={`flex flex-col items-center gap-1 py-2.5 text-[10px] ${d.tab === "__more" ? "text-[var(--gold)]" : "text-[var(--text-3)]"}`} data-testid="bottom-nav-more"><MoreHorizontal size={20} />More</button>
+        {more.length > 0 && <button onClick={() => d.setTab(d.tab === "__more" ? null : "__more")} className={`flex flex-col items-center gap-1 py-2.5 text-[10px] ${d.tab === "__more" ? "text-[var(--gold)]" : "text-[var(--text-3)]"}`} data-testid="bottom-nav-more"><MoreHorizontal size={20} />More</button>}
       </nav>
       <AnimatePresence>
         {d.tab === "__more" && (
           <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 30 }} className="md:hidden fixed bottom-16 inset-x-3 z-40 card-2 p-3 grid grid-cols-3 gap-2" data-testid="bottom-nav-more-sheet">
-            {d.workspace && <p className="col-span-3 text-[10px] uppercase tracking-wider muted px-1">Coming soon</p>}
-            {MODULES.filter(([id]) => !ids.includes(id)).map(([id, label, Icon]) => (
-              <button key={id} onClick={() => d.go(id)} className="flex flex-col items-center gap-1.5 rounded-xl py-3 text-[11px] text-[var(--text-2)] hover:bg-white/5"><Icon size={18} />{label}</button>
+            {more.map(([id, label, Icon]) => (
+              <button key={id} onClick={() => d.go(id)} className="flex flex-col items-center gap-1.5 rounded-xl py-3 text-[11px] text-[var(--text-2)] hover:bg-white/5" data-testid={`more-${id}`}><Icon size={18} />{label}</button>
             ))}
           </motion.div>
         )}

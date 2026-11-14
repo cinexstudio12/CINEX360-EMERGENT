@@ -7,6 +7,7 @@ import phonenumbers
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 from sqlalchemy import case, delete, func, or_, select, update
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -311,11 +312,6 @@ class CustomerSummary(BaseModel):
     segments: dict[str, int]
 
 
-class OutletOut(BaseModel):
-    id: uuid.UUID
-    name: str
-
-
 # --- Detail loader -----------------------------------------------------------
 
 async def _detail(session, business_id, customer_id) -> dict:
@@ -329,7 +325,7 @@ async def _detail(session, business_id, customer_id) -> dict:
     cc = models.CustomerConsent
     consents = await session.scalars(
         select(cc).where(cc.customer_id == customer_id)
-        .order_by(cc.channel, cc.captured_at.desc()).distinct(cc.channel)
+        .order_by(cc.channel, cc.captured_at.desc()).ext(distinct_on(cc.channel))
     )
     visits = await session.execute(
         select(models.Visit, models.Outlet.name)
@@ -355,13 +351,6 @@ async def _detail(session, business_id, customer_id) -> dict:
 
 
 # --- Routes ------------------------------------------------------------------
-
-@router.get("/outlets", response_model=List[OutletOut])
-async def list_outlets(user: models.User = Depends(current_user), session: AsyncSession = Depends(get_session)):
-    rows = await session.scalars(
-        select(models.Outlet).where(models.Outlet.business_id == user.business_id).order_by(models.Outlet.created_at)
-    )
-    return [{"id": o.id, "name": o.name} for o in rows]
 
 
 @router.get("/tags", response_model=List[str])
@@ -507,7 +496,7 @@ async def record_visit(customer_id: uuid.UUID, payload: VisitIn, user: models.Us
     if visited_at > now + timedelta(minutes=5):
         raise HTTPException(status_code=422, detail="Visit time can't be in the future")
 
-    outlet_q = select(models.Outlet.id).where(models.Outlet.business_id == bid)
+    outlet_q = select(models.Outlet.id).where(models.Outlet.business_id == bid, models.Outlet.archived_at.is_(None))
     if payload.outlet_id:
         outlet_id = await session.scalar(outlet_q.where(models.Outlet.id == payload.outlet_id))
         if outlet_id is None:

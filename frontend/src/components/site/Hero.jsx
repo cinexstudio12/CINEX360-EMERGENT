@@ -4,16 +4,16 @@ import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, u
 import { ArrowRight, Check } from "lucide-react";
 import { MaskedLines } from "./primitives";
 
-const SOURCES = ["Walk-in", "GrabFood", "foodpanda", "Swiggy", "Zomato", "Website", "QR Order"];
-const CASCADE = ["Order received", "Customer profile updated", "Revenue updated", "Inventory updated", "Marketing intelligence updated"];
+const SOURCES = ["Walk-in", "GrabFood", "foodpanda", "Deliveroo", "Website", "QR sign-up"];
+const CASCADE = ["Bill imported from your POS", "Customer recognised", "Visit and spend recorded", "Segment updated", "Ready for the next campaign"];
 const FEED = [
   ["GrabFood", "#GF-2381", "2× Truffle Burger, 1× Fries", "S$34.80"],
   ["Walk-in", "#DI-1044", "1× Ribeye, 1× Caesar", "S$67.60"],
   ["Website", "#WB-0912", "2× Truffle Pasta", "S$55.70"],
   ["QR Order", "#QR-3310", "1× Wings, 2× Drinks", "S$25.30"],
   ["foodpanda", "#FP-7729", "1× Chicken Burger", "S$21.80"],
-  ["Zomato", "#ZM-2207", "2× Chicken Burger", "S$31.80"],
-  ["Swiggy", "#SW-5581", "2× Fries, 2× Iced Tea", "S$31.60"],
+  ["Deliveroo", "#DR-2207", "2× Chicken Burger", "S$31.80"],
+  ["Walk-in", "#DI-1046", "2× Fries, 2× Iced Tea", "S$31.60"],
 ];
 
 export const Hero = () => {
@@ -26,11 +26,11 @@ export const Hero = () => {
         <div>
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }} className="eyebrow mb-7">The growth operating system for F&B</motion.p>
           <h1 className="h1" data-testid="hero-headline">
-            <MaskedLines lines={["Run your entire", "F&B business."]} />
-            <MaskedLines lines={["And grow it."]} delay={0.3} className="gold-text" />
+            <MaskedLines lines={["Know every", "customer."]} />
+            <MaskedLines lines={["Bring them back."]} delay={0.3} className="gold-text" />
           </h1>
           <motion.p initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6, duration: 0.7 }} className="lead mt-8 max-w-lg">
-            Orders, customers, marketing and operations connected in one intelligent platform.
+            Customers, visits and marketing results in one place, working alongside the POS you already use.
           </motion.p>
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.75, duration: 0.7 }} className="mt-10 flex flex-col sm:flex-row gap-3">
             <Link to="/signup" className="btn-gold btn-lg" data-testid="hero-start-free-btn">Start Free</Link>
@@ -80,7 +80,7 @@ const HeroInterface = () => {
         <div className="flex items-center justify-between mb-5">
           <div>
             <p className="text-[11px] muted">Sora Kitchen · All Outlets</p>
-            <p className="text-sm font-semibold">Live orders</p>
+            <p className="text-sm font-semibold">Live bills</p>
           </div>
           <span className="flex items-center gap-2 text-[11px] text-[var(--ok)]"><span className="h-1.5 w-1.5 rounded-full bg-[var(--ok)] pulse-dot" />Receiving</span>
         </div>
@@ -98,7 +98,7 @@ const HeroInterface = () => {
           </AnimatePresence>
         </div>
         <div className="mt-5 pt-5 border-t border-white/[0.06] grid grid-cols-3 gap-3">
-          {[["Revenue", "S$8,420"], ["Orders", "327"], ["ROAS", "6.8x"]].map(([k, v]) => (
+          {[["Revenue", "S$8,420"], ["Visits", "327"], ["ROAS", "6.8x"]].map(([k, v]) => (
             <div key={k}><p className="text-[11px] muted">{k}</p><p className="text-base font-bold num text-white">{v}</p></div>
           ))}
         </div>
