@@ -15,7 +15,8 @@ from pathlib import Path
 from dotenv import dotenv_values
 
 BACKEND = Path(__file__).resolve().parent.parent
-TEST_DB = "cinex360_test"
+# Parallel work (several checkouts at once) can give each its own database with TEST_DB=cinex360_test_<name>
+TEST_DB = os.environ.get("TEST_DB", "cinex360_test")
 
 _dev_url = os.environ.get("DATABASE_URL") or dotenv_values(BACKEND / ".env")["DATABASE_URL"]
 _base, _, _ = _dev_url.rpartition("/")
