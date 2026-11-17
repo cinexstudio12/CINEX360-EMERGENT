@@ -125,6 +125,9 @@ jobs:
       - name: Scan for fixable high and critical vulnerabilities
         run: |
           for img in cinex360-api:ci cinex360-web:ci; do
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.1 \
-              image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress "$img"
+            # Accepted findings, each with a reason and an expiry date: .trivyignore.yaml
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "$PWD/.trivyignore.yaml:/trivyignore.yaml:ro" aquasec/trivy:0.58.1 \
+              image --severity HIGH,CRITICAL --ignore-unfixed --ignorefile /trivyignore.yaml \
+              --exit-code 1 --no-progress "$img"
           done

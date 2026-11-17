@@ -1,0 +1,11 @@
+# Image-scan findings we accept for now, each with a reason and an expiry date.
+# When an entry expires, CI fails again until the finding is fixed or the entry is reviewed.
+vulnerabilities:
+  - id: CVE-2026-78661
+    paths:
+      - "usr/bin/caddy"
+    statement: >
+      Denial of service in golang.org/x/net/html, compiled into Caddy 2.11.9 (the latest release when checked,
+      17 Nov 2026). Caddy only parses HTML for the templates and markdown features, which deploy/Caddyfile
+      doesn't use: it serves static files and proxies /api. Remove this entry once a Caddy release ships x/net >= 0.62.0.
+    expired_at: 2026-12-31
