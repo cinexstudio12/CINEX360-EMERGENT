@@ -36,6 +36,7 @@ import plan_calendar
 import growth
 import today
 import secretbox
+import privacy
 
 
 @asynccontextmanager
@@ -138,6 +139,7 @@ api_router.include_router(reviews.router)
 api_router.include_router(plan_calendar.router)
 api_router.include_router(growth.router)
 api_router.include_router(today.router)
+api_router.include_router(privacy.router)
 app.include_router(api_router)
 
 app.add_middleware(

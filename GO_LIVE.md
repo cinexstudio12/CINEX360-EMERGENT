@@ -56,8 +56,9 @@ Tick items off as they are completed and add new ones as they come up.
 - [ ] Privacy Policy and Terms updated for real accounts and customer data. The current pages describe a prototype that only stores lead-form details.
 - [ ] Marketing consent recorded per customer (when, how, which channel) before any WhatsApp, SMS or email marketing (PDPA).
 - [ ] Check numbers against the Do Not Call (DNC) Registry before sending SMS or calls, where required.
-- [x] Retention for staged POS uploads (`pos_import_files`). They keep every raw row, including customer names and phone numbers. Delete them automatically after a set period (e.g. 90 days), and include them in PDPA deletion requests. *Done: deleted after 90 days by the data_retention job (STAGED_UPLOAD_DAYS). Still to do: include them in PDPA deletion requests.*
-- [ ] Handle PDPA access and deletion requests: export everything held about a customer, and erase a customer by first setting `visits.customer_id` to NULL (keeps revenue totals), then deleting the customer row (removes their consents and tags too).
+- [x] Retention for staged POS uploads (`pos_import_files`). They keep every raw row, including customer names and phone numbers. Delete them automatically after a set period (e.g. 90 days), and include them in PDPA deletion requests. *Done: deleted after 90 days by the data_retention job (STAGED_UPLOAD_DAYS). Erasing a customer now also blanks their cells in staged uploads.*
+- [x] Handle PDPA access and deletion requests: export everything held about a customer, and erase a customer by first setting `visits.customer_id` to NULL (keeps revenue totals), then deleting the customer row (removes their consents and tags too). *Done: customer profile → Download data / Erase (backend/privacy.py). Erasure also clears message logs, WiFi sign-ins (incl. device MAC), feedback comments, staged POS upload cells and rate-limit records, and is recorded in the activity log without personal details.*
+- [ ] PDPA limits to decide: an erased diner is re-created if a later POS import or sign-up brings their phone/email again (consider a do-not-recreate list); photos aren't linked to diners, so photo removal is by hand; backups keep erased data until they expire (14 days locally, longer off-site): say so in the privacy policy.
 
 ## Website content
 

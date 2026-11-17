@@ -471,16 +471,12 @@ async def update_customer(customer_id: uuid.UUID, payload: CustomerUpdate, user:
 
 @router.delete("/customers/{customer_id}", status_code=204)
 async def delete_customer(customer_id: uuid.UUID, user: models.User = Depends(current_user), session: AsyncSession = Depends(get_session)):
-    """PDPA erasure: visits are kept (for revenue history) but unlinked from the customer."""
+    """PDPA erasure (see privacy.py): visits are kept for revenue history but unlinked, and copies of the
+    person's details elsewhere (message logs, WiFi sign-ins, staged POS uploads...) are removed."""
+    import privacy
     if user.role not in ("owner", "manager"):
         raise HTTPException(status_code=403, detail="Only owners and managers can delete customers")
-    customer = await _get_customer(session, user.business_id, customer_id)
-    await session.execute(
-        update(models.Visit)
-        .where(models.Visit.business_id == user.business_id, models.Visit.customer_id == customer_id)
-        .values(customer_id=None)
-    )
-    await session.delete(customer)
+    await privacy.erase(session, user, customer_id)
     await session.commit()
 
 

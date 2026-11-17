@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Plus, Search, Trash2, Pencil } from "lucide-react";
+import { Plus, Search, Trash2, Pencil, Download } from "lucide-react";
 import { useDemo } from "../DemoContext";
 import { Kpi, Modal, Panel, Pill, Seg, Empty, Table, statusTone } from "../ui";
 import { fmt } from "@/services";
@@ -210,11 +210,27 @@ const CustomerProfile = ({ id, onClose, onChanged }) => {
     } catch (ex) { setErr(apiError(ex)); }
   };
 
+  // PDPA access request: everything held about this customer, as a file to send them
+  const exportData = async () => {
+    try {
+      const r = await api.get(`/customers/${id}/export`, { responseType: "blob" });
+      const name = /filename="([^"]+)"/.exec(r.headers?.["content-disposition"] || "")?.[1] || "customer-data.json";
+      const url = URL.createObjectURL(r.data);
+      const a = document.createElement("a");
+      a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      d.notify("Customer data downloaded");
+    } catch (ex) { setErr(apiError(ex)); }
+  };
+
+  // PDPA deletion request
   const remove = async () => {
-    if (!window.confirm(`Delete ${c.full_name || "this customer"}? Their contact details, consent and tags are erased. Visit amounts stay in your revenue totals.`)) return;
+    if (!window.confirm(`Erase ${c.full_name || "this customer"}? This can't be undone.
+
+Their contact details, consent, tags, vouchers and stamps are deleted, and their details are removed from message logs, WiFi sign-ins, feedback and uploaded POS files. Visit amounts stay in your revenue totals without their name.`)) return;
     try {
       await api.delete(`/customers/${id}`);
-      d.notify("Customer deleted");
+      d.notify("Customer erased");
       onChanged(); onClose();
     } catch (ex) { setErr(apiError(ex)); }
   };
@@ -256,7 +272,10 @@ const CustomerProfile = ({ id, onClose, onChanged }) => {
             <div className="flex flex-wrap gap-2 whitespace-nowrap">
               <button className="btn-ghost btn-sm" onClick={() => setEditing(true)} data-testid="customer-edit-btn"><Pencil size={13} /> Edit</button>
               <button className="btn-ghost btn-sm" onClick={() => d.go("marketing")} data-testid="customer-send-offer-btn">Send offer</button>
-              {["owner", "manager"].includes(d.user?.role) && <button className="btn-ghost btn-sm text-[var(--err)] ml-auto" onClick={remove} data-testid="customer-delete-btn"><Trash2 size={13} /> Delete</button>}
+              {["owner", "manager"].includes(d.user?.role) && <>
+                <button className="btn-ghost btn-sm ml-auto" onClick={exportData} title="For a PDPA access request: everything held about this customer" data-testid="customer-export-btn"><Download size={13} /> Download data</button>
+                <button className="btn-ghost btn-sm text-[var(--err)]" onClick={remove} title="For a PDPA deletion request" data-testid="customer-delete-btn"><Trash2 size={13} /> Erase</button>
+              </>}
             </div>
           </div>
           <div className="space-y-4">
