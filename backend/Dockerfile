@@ -22,6 +22,13 @@ FROM python:3.14-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH=/venv/bin:$PATH TZ=UTC
 RUN useradd --create-home --uid 10001 app
 COPY --from=build /venv /venv
+# Security updates for the OS packages (e.g. zlib), and no pip in the running image: it isn't needed after the build,
+# and it carries its own bundled copies of urllib3, msgpack and setuptools that security scanners flag
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
+RUN /usr/local/bin/python -m pip uninstall -y pip setuptools && \
+    rm -rf /usr/local/bin/pip* \
+           /venv/lib/python*/site-packages/pip /venv/lib/python*/site-packages/pip-* \
+           /venv/lib/python*/site-packages/setuptools /venv/lib/python*/site-packages/setuptools-* /venv/bin/pip*
 WORKDIR /app
 COPY --chown=app:app . .
 # Photo library (a Docker volume in production); owned by the app user so uploads can be written
