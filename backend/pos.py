@@ -229,6 +229,7 @@ async def parse_csv(file: UploadFile = File(...), user: models.User = Depends(cu
 async def read_photo(file: UploadFile = File(...), user: models.User = Depends(current_user)):
     """Read a photographed POS report or receipt. Nothing is saved until the user confirms."""
     data = await _read_upload(file)
+    await pos_photo.check_quota(user.business_id)
     try:
         result = await pos_photo.extract(data)
     except pos_photo.PhotoError as e:

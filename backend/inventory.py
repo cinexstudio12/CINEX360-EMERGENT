@@ -593,6 +593,7 @@ async def read_menu_photo(file: UploadFile = File(...), user: models.User = Depe
     data = await file.read()
     if len(data) > 15_000_000:
         raise HTTPException(status_code=413, detail="The photo is too large (max 15 MB)")
+    await pos_photo.check_quota(user.business_id)
     try:
         image = pos_photo.prepare_image(data)
     except pos_photo.PhotoError as e:

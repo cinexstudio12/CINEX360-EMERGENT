@@ -34,6 +34,7 @@ from db import get_session
 import messaging
 import models
 import offers
+import secretbox
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["wifi"])
@@ -58,7 +59,15 @@ class WifiError(Exception):
 
 
 def wifi_settings(b: models.Business) -> dict:
-    return _merge(DEFAULTS, (b.settings or {}).get("wifi", {}))
+    """The business's WiFi settings, with controller passwords decrypted."""
+    cfg = _merge(DEFAULTS, (b.settings or {}).get("wifi", {}))
+    for brand in ("unifi", "omada"):
+        try:
+            cfg[brand]["password"] = secretbox.unseal(cfg[brand].get("password"))
+        except secretbox.SecretError:
+            logger.error("WiFi controller password for business %s can't be decrypted", b.id)
+            cfg[brand]["password"] = None  # shows as not saved, so the owner re-enters it
+    return cfg
 
 
 def hash_code(login_id: uuid.UUID, code: str) -> str:
@@ -347,6 +356,7 @@ async def put_wifi(payload: WifiSettingsIn, user: models.User = Depends(manager_
     for brand in ("unifi", "omada"):
         if not new[brand]["password"]:
             new[brand]["password"] = current[brand].get("password")
+        new[brand]["password"] = secretbox.seal(new[brand]["password"])
     if new["outlet_id"] and not await session.scalar(select(models.Outlet.id).where(
             models.Outlet.id == payload.outlet_id, models.Outlet.business_id == b.id)):
         raise HTTPException(status_code=422, detail="Unknown outlet")

@@ -35,6 +35,7 @@ from db import get_session
 import models
 import pos
 import pos_profile
+import secretbox
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["pos-sources"])
@@ -171,7 +172,11 @@ async def fetch_square(config: dict, since: datetime, until: datetime) -> list:
     params = {"begin_time": since.isoformat(), "end_time": until.isoformat(), "sort_order": "ASC", "limit": 100}
     if config.get("location_id"):
         params["location_id"] = config["location_id"]
-    headers = {"Authorization": f"Bearer {config['access_token']}", "Square-Version": SQUARE_VERSION}
+    try:
+        token = secretbox.unseal(config["access_token"])
+    except secretbox.SecretError:
+        raise SourceError("The saved Square access token can't be read. Paste it again")
+    headers = {"Authorization": f"Bearer {token}", "Square-Version": SQUARE_VERSION}
     out = []
     async with httpx.AsyncClient(timeout=30) as client:
         for _ in range(50):  # up to 5,000 payments per run
@@ -281,7 +286,7 @@ def _config(payload: SourceIn, current: dict) -> dict:
         return {"url": payload.url}
     if payload.kind == "square":
         sq = (payload.square or SquareConfig()).model_dump()
-        sq["access_token"] = sq["access_token"] or current.get("access_token")
+        sq["access_token"] = secretbox.seal(sq["access_token"]) or current.get("access_token")
         if not sq["access_token"]:
             raise HTTPException(status_code=422, detail="Add the Square access token")
         return sq

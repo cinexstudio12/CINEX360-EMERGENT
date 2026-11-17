@@ -17,7 +17,7 @@ Tick items off as they are completed and add new ones as they come up.
 - [x] **Protect `GET /api/leads`**: it currently returns every lead (names, emails, businesses) to anyone. Restrict it to internal admins, or remove it. *Done: only emails in ADMIN_EMAILS can list leads.*
 - [x] Decide whether to keep `/docs` and `/openapi.json` public in production; turn them off if not needed. *Done: off in production (DOCS_ENABLED=false).*
 - [ ] Every CRM endpoint must require `auth.current_user` and filter by the user's `business_id`, so one business can never read another's data.
-- [ ] Rate-limit the POS photo endpoint (`POST /api/pos/photo`) per business. Each photo is a paid Claude API call.
+- [x] Rate-limit the POS photo endpoint (`POST /api/pos/photo`) per business. Each photo is a paid Claude API call. *Done: POS and menu photos share a per-restaurant cap (AI_PHOTOS_PER_HOUR, AI_PHOTOS_PER_DAY).*
 - [x] Put a request size limit (about 10 MB) in front of the API at the load balancer or Cloud Run level, as well as in the app. *Done: Caddy limits /api requests to 20 MB.*
 
 ## Production configuration
@@ -74,7 +74,10 @@ Tick items off as they are completed and add new ones as they come up.
 - [x] **Background jobs on Cloud Run**: set `JOBS_ENABLED=false` (instances sleep, so an in-process loop is unreliable), set a random `JOBS_TOKEN`, and add a Cloud Scheduler job calling `POST /api/internal/jobs/run` with the `X-Jobs-Token` header every 15 minutes. *Done: on the Oracle server they run in their own `jobs` container. Use the Cloud Scheduler route only on Cloud Run.*
 - [x] **Client IP behind the load balancer**: public rate limits (sign-up, stamps, claims, feedback, WiFi) and login limits key on the client IP. Make sure `X-Forwarded-For` from Google's front end is used, and can't be spoofed by clients. *Done: Caddy passes the visitor's IP and ignores visitor-supplied X-Forwarded-For. Check on the server after the first deploy (DEPLOY.md, step 6).*
 - [ ] Review the public rate limits (`PUBLIC_MAX_PER_IP_PER_HOUR`, 10 attempts per number per day) once real traffic is seen; a busy restaurant's shared WiFi may need a higher per-IP limit.
-- [ ] **Secrets stored in business settings**: WiFi controller passwords and Square access tokens are in the `businesses.settings` / `pos_sources.config` JSON. Encrypt them (Cloud KMS) or move them to Secret Manager before real restaurants use them. Replace pasted Square tokens with Square OAuth.
+- [x] **Secrets stored in business settings**: WiFi controller passwords and Square access tokens are in the `businesses.settings` / `pos_sources.config` JSON. Encrypt them (Cloud KMS) or move them to Secret Manager before real restaurants use them. *Done: encrypted with SECRETS_KEY (backend/secretbox.py). Keep a copy of the key in a password manager.*
+- [ ] Replace pasted Square tokens with Square OAuth.
+- [ ] Keep a copy of `SECRETS_KEY` (server `deploy/.env`) in a password manager after the first deploy.
+- [ ] After the first deploy, check the site in a browser with the console open: the new Content Security Policy must not block anything (fonts, QR codes, photos, camera scanning).
 - [x] **Leave `ALLOW_PRIVATE_IMPORT_URLS` unset** in production: it lets POS file links reach private network addresses. *Done: not in deploy/env.template.*
 - [ ] Unsubscribe links are signed with `JWT_SECRET`; changing that secret invalidates links in emails already sent.
 - [ ] Privacy Policy: describe WiFi sign-in data, feedback, stamp cards and campaign measurement (including the randomly held-back control group).

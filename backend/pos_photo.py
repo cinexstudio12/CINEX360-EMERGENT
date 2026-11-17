@@ -13,8 +13,33 @@ from pydantic import BaseModel, ValidationError
 logger = logging.getLogger(__name__)
 
 MODEL = os.environ.get("POS_PHOTO_MODEL", "claude-opus-5-5")
+# Each photo read is a paid Claude call: a per-restaurant cap (POS reports and menus together)
+PHOTOS_PER_HOUR = int(os.environ.get("AI_PHOTOS_PER_HOUR", "10"))
+PHOTOS_PER_DAY = int(os.environ.get("AI_PHOTOS_PER_DAY", "40"))
 # Keep uploads well under the API's per-image limit; long edge in pixels
 MAX_EDGE = 2000
+
+async def check_quota(business_id) -> None:
+    """Count this photo read against the restaurant's hourly and daily caps; 429 when over."""
+    from datetime import timedelta
+
+    from fastapi import HTTPException
+    from sqlalchemy import func, select
+
+    import models
+    from auth import now
+    from db import SessionLocal
+
+    la, key = models.LoginAttempt, str(business_id)
+    async with SessionLocal() as db:
+        since = lambda **kw: select(func.count()).where(la.kind == "ai_photo", la.email == key, la.created_at > now() - timedelta(**kw))  # noqa: E731
+        if await db.scalar(since(hours=1)) >= PHOTOS_PER_HOUR:
+            raise HTTPException(status_code=429, detail="That's a lot of photos in an hour. Please try again a little later.")
+        if await db.scalar(since(days=1)) >= PHOTOS_PER_DAY:
+            raise HTTPException(status_code=429, detail="You've reached today's limit for reading photos. Please try again tomorrow.")
+        db.add(la(kind="ai_photo", email=key))
+        await db.commit()
+
 
 SYSTEM = (
     "You read photos of restaurant point-of-sale paperwork from Singapore: end-of-day (Z) reports, "

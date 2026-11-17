@@ -525,7 +525,9 @@ class SettingsIn(BaseModel):
 
 
 def _settings_out(b: models.Business) -> dict:
-    return {"public_slug": b.public_slug, "settings": settings_of(b), "consent_text_preview": consent_text(b),
+    # Only the capture settings: business.settings also holds other modules' data, such as WiFi controller passwords
+    cfg = {k: v for k, v in settings_of(b).items() if k in DEFAULT_SETTINGS}
+    return {"public_slug": b.public_slug, "settings": cfg, "consent_text_preview": consent_text(b),
             "stamp_code_today": stamp_code(b.id, today_sg())}
 
 

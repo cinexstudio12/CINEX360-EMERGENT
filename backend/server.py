@@ -35,10 +35,12 @@ import reviews
 import plan_calendar
 import growth
 import today
+import secretbox
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    secretbox.check_configured()  # production refuses to start without SECRETS_KEY
     task = jobs.start()
     yield
     if task:

@@ -18,6 +18,17 @@ if [ ! -f .env ]; then
   echo "Created deploy/.env with new secrets"
 fi
 
+# Settings added to env.template after .env was first created: generate any missing secrets
+while IFS= read -r line; do
+  if [[ "$line" == *=GENERATE ]]; then
+    key="${line%=GENERATE}"
+    if ! grep -q "^${key}=" .env; then
+      echo "${key}=$(openssl rand -hex 32)" >> .env
+      echo "Added a new $key to deploy/.env"
+    fi
+  fi
+done < env.template
+
 set_value() {  # set_value KEY VALUE: replace the line for KEY in .env, or add it
   local key="$1" value="$2" tmp
   tmp=$(mktemp)

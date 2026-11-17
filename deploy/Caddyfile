@@ -16,6 +16,11 @@
 		Referrer-Policy "strict-origin-when-cross-origin"
 		# The counter screen uses the camera to scan voucher QR codes
 		Permissions-Policy "camera=(self), microphone=(), geolocation=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		# Only our own scripts run. Styles allow inline (React/framer-motion set style attributes) and Google Fonts;
+		# images allow QR codes (data:), local previews (blob:) and the demo's stock photo.
+		# Test changes on staging first: a mistake here breaks the site, and browsers show it only in the console.
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://images.unsplash.com; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
 		-Server
 	}
 

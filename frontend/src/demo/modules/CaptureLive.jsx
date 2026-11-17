@@ -45,8 +45,12 @@ const printCard = async (link, business, settings) => {
 <style>@page{size:A6;margin:0}body{margin:0;font-family:system-ui,sans-serif}.c{width:105mm;height:148mm;box-sizing:border-box;padding:12mm;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 h1{font-size:20pt;margin:0 0 6mm}img{width:70mm;height:70mm}p{font-size:11pt;color:#444;margin:6mm 0 0}b{font-size:13pt;letter-spacing:.05em}</style></head>
 <body><div class="c"><h1>${esc(CARD_TEXT[link.kind](settings))}</h1><img src="${img}" alt=""><p><b>${esc(business)}</b></p><p style="font-size:8pt">${esc(link.url)}</p></div>
-<script>window.onload=function(){window.print()}</script></body></html>`);
+</body></html>`);
   w.document.close();
+  // Printed from here rather than by a script inside the card: the site's Content Security Policy blocks inline scripts
+  const qr = w.document.querySelector("img");
+  if (qr && !qr.complete) qr.onload = () => w.print();
+  else w.print();
 };
 
 const CaptureLive = () => {

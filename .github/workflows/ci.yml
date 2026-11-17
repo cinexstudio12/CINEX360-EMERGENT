@@ -1,0 +1,130 @@
+# Runs on every push and pull request. Protect `main` (Settings → Branches) with "Require status checks"
+# on these jobs so nothing is merged unless they all pass.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: cinex360
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: cinex360
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U cinex360" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      # Throwaway values for the test run only; the tests create and use the cinex360_test database
+      DATABASE_URL: postgresql+asyncpg://cinex360:ci-only-password@localhost:5432/cinex360
+      JWT_SECRET: ci-only-jwt-secret
+      SECRETS_KEY: ci-only-secrets-key
+      CORS_ORIGINS: http://localhost:3000
+      APP_URL: http://localhost:3000
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Install dependencies
+        run: |
+          pip install "poetry==2.5.1"
+          poetry config virtualenvs.in-project true
+          poetry install --no-root --no-interaction
+      - name: Unit and integration tests
+        run: poetry run pytest tests/unit tests/integration -q
+      - name: Vulnerable libraries (pip-audit)
+        run: |
+          poetry run pip install -q pip-audit
+          poetry run pip-audit --skip-editable
+
+  frontend:
+    name: Frontend tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: corepack enable
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile --network-timeout 600000
+      - name: Tests
+        run: CI=true yarn test --watchAll=false
+      - name: Production build
+        run: yarn build
+        env:
+          REACT_APP_BACKEND_URL: ""
+          GENERATE_SOURCEMAP: "false"
+          DISABLE_ESLINT_PLUGIN: "true"
+      - name: Vulnerable libraries (yarn audit, high and critical)
+        run: |
+          set +e
+          yarn audit --groups dependencies --level high
+          code=$?
+          # yarn's exit code is a bitmask: 8 = high, 16 = critical
+          if [ $((code & 24)) -ne 0 ]; then exit 1; fi
+
+  security:
+    name: Security scans
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Leaked secrets (gitleaks, whole history)
+        run: |
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.24.3 \
+            git /repo --redact --no-banner --exit-code 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Risky Python code (Bandit, medium and above)
+        run: |
+          pip install -q bandit
+          bandit -r backend -x backend/tests,backend/migrations,backend/.venv -ll -q
+      - name: Risky code (Semgrep, errors only)
+        run: |
+          pip install -q semgrep
+          semgrep scan --config p/python --config p/javascript --config p/react --config p/dockerfile \
+            --severity ERROR --error --metrics=off \
+            --exclude 'frontend/build' --exclude 'backend/tests'
+
+  images:
+    name: Docker images (Trivy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build images
+        run: |
+          docker build -t cinex360-api:ci backend
+          docker build -t cinex360-web:ci frontend
+      - name: Scan for fixable high and critical vulnerabilities
+        run: |
+          for img in cinex360-api:ci cinex360-web:ci; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.1 \
+              image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress "$img"
+          done

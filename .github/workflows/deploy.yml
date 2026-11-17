@@ -1,0 +1,45 @@
+# Manual deploy: Actions → Deploy → Run workflow (on main). The server backs up the database, rebuilds,
+# runs migrations, checks /api/health and rolls back to the previous images if the check fails
+# (deploy/release.sh). Building happens on the server itself (native ARM), so it uses few GitHub minutes.
+#
+# Repository secrets (Settings → Secrets and variables → Actions):
+#   DEPLOY_HOST         the server's address (use the domain or the reserved IP)
+#   DEPLOY_SSH_KEY      private half of a deploy key whose public half is in the server's ~/.ssh/authorized_keys
+#   DEPLOY_KNOWN_HOSTS  optional: output of `ssh-keyscan <server>`; without it the first connection is trusted
+# Server settings and API keys stay in deploy/.env on the server; they are never in GitHub.
+name: Deploy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: SSH key
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/cinex360_deploy
+          chmod 600 ~/.ssh/cinex360_deploy
+          if [ -n "$DEPLOY_KNOWN_HOSTS" ]; then printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts; fi
+      - name: Deploy
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: bash deploy/deploy.sh "$DEPLOY_HOST"
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/cinex360_deploy

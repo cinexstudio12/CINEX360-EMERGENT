@@ -5,7 +5,8 @@
 #   deploy/deploy.sh <server-ip>           every later deploy
 #
 # Copies the code (not node_modules, .venv or any .env file), uploads backend/.env.production as secrets
-# if it exists, then rebuilds and restarts the containers on the server. Database migrations run on start.
+# if it exists, then runs deploy/release.sh on the server: backup, rebuild, migrations, health check, rollback.
+# The GitHub "Deploy" workflow runs this same script, without the secrets upload.
 set -euo pipefail
 
 HOST="${1:?Usage: deploy/deploy.sh <server-ip> [--setup]}"
@@ -30,10 +31,7 @@ if [ -f backend/.env.production ]; then
   "${SSH[@]}" "umask 077 && cat > /opt/cinex360/deploy/secrets.env" < backend/.env.production
 fi
 
-echo "== Building and starting (the first build takes several minutes)"
-"${SSH[@]}" "cd /opt/cinex360/deploy && ./init-env.sh && \
-  sudo docker compose -f docker-compose.prod.yml up -d --build --remove-orphans && \
-  sudo docker image prune -f >/dev/null && \
-  sudo docker compose -f docker-compose.prod.yml ps"
+echo "== Backing up, building and starting (rolls back if the health check fails)"
+"${SSH[@]}" "/opt/cinex360/deploy/release.sh"
 
 echo "== Done. Check https://$(grep -m1 '^SITE_DOMAIN=' deploy/env.template | cut -d= -f2)/api/health"

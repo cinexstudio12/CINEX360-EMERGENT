@@ -129,3 +129,19 @@ async def test_settings_validation(make_client):
     assert bad.status_code == 422
     bad = await owner.put("/api/wifi/settings", json={"enabled": True, "brand": "cisco"})
     assert bad.status_code == 422
+
+
+async def test_controller_password_is_encrypted_and_never_returned(make_client):
+    from sqlalchemy import select
+    from db import SessionLocal
+    import models
+    owner, slug = await setup(make_client, brand="unifi", require_code=False,
+                              unifi={"controller_url": "http://127.0.0.1:9", "username": "u", "password": "s3cret-pw"})
+    async with SessionLocal() as session:
+        b = await session.scalar(select(models.Business).where(models.Business.public_slug == slug))
+        stored = b.settings["wifi"]["unifi"]["password"]
+    assert stored.startswith("enc:v1:") and "s3cret-pw" not in stored
+    assert wifi.wifi_settings(b)["unifi"]["password"] == "s3cret-pw"
+    # Other settings screens don't return it either
+    capture_settings = (await owner.get("/api/capture/settings")).json()
+    assert "wifi" not in capture_settings["settings"] and "enc:v1" not in str(capture_settings)

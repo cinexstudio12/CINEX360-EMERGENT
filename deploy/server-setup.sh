@@ -31,6 +31,35 @@ fi
 echo "== Automatic security updates"
 sudo dpkg-reconfigure -f noninteractive unattended-upgrades
 
+echo "== SSH: keys only, no root login"
+# Oracle's images already work this way; this makes it explicit and survives image changes.
+# The config is checked before SSH is reloaded, so a mistake can't lock us out.
+sudo tee /etc/ssh/sshd_config.d/60-cinex360.conf >/dev/null <<'SSHD'
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+MaxAuthTries 4
+X11Forwarding no
+SSHD
+if sudo sshd -t; then
+  sudo systemctl reload ssh || sudo systemctl reload sshd
+else
+  echo "!! sshd config check failed; removing the change" && sudo rm -f /etc/ssh/sshd_config.d/60-cinex360.conf
+fi
+
+echo "== fail2ban (blocks IPs that keep failing SSH logins)"
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y fail2ban
+sudo tee /etc/fail2ban/jail.d/cinex360.local >/dev/null <<'JAIL'
+[sshd]
+enabled = true
+backend = systemd
+maxretry = 5
+findtime = 10m
+bantime = 1h
+JAIL
+sudo systemctl enable --now fail2ban
+sudo systemctl restart fail2ban
+
 echo "== App folder"
 sudo mkdir -p /opt/cinex360
 sudo chown "$USER":"$USER" /opt/cinex360

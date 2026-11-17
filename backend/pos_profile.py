@@ -388,7 +388,7 @@ def _dedupe_key(bill: dict) -> str:
         return f"ref:{bill['bill_ref']}"[:80]
     who = bill["phone"] or bill["email"] or bill["customer_ref"] or ""
     raw = f"{bill['visited_at'].isoformat()}|{bill['amount']}|{who}|{len(bill['items'] or [])}"
-    return "fp:" + hashlib.sha1(raw.encode()).hexdigest()[:32]
+    return "fp:" + hashlib.sha1(raw.encode(), usedforsecurity=False).hexdigest()[:32]  # a dedupe key, not security
 
 
 def interpret(headers, rows, mapping: dict, options: dict, tz, default_date: Optional[date], latest_allowed: datetime):

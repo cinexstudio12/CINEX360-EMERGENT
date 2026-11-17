@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hardening Session Explained</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --surface: #ffffff; --text: #1d1b16; --muted: #5f5a4f; --line: #e6e1d6;
+    --accent: #8a6a1f; --accent-soft: #f5edd9; --good: #2f6b3c; --good-soft: #e3f0e5;
+    --warn: #8a4b12; --warn-soft: #f8e9d8; --code: #f2efe8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f0e0c; --surface: #191815; --text: #ece8de; --muted: #a7a092; --line: #2e2b25;
+      --accent: #d9b45a; --accent-soft: #2a2312; --good: #8fcf9c; --good-soft: #15261a;
+      --warn: #f0b27a; --warn-soft: #2c1d10; --code: #23211c;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f0e0c; --surface: #191815; --text: #ece8de; --muted: #a7a092; --line: #2e2b25;
+    --accent: #d9b45a; --accent-soft: #2a2312; --good: #8fcf9c; --good-soft: #15261a;
+    --warn: #f0b27a; --warn-soft: #2c1d10; --code: #23211c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 48px 16px 96px; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.01em; }
+  h2 { font-size: 1.35rem; margin: 56px 0 4px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.02rem; margin: 24px 0 6px; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; font-size: .78rem; }
+  p, li { color: var(--text); }
+  .lede { color: var(--muted); font-size: 1.08rem; margin: 0 0 24px; }
+  .num { color: var(--accent); font-variant-numeric: tabular-nums; margin-right: 6px; }
+  code { background: var(--code); padding: 1px 5px; border-radius: 4px; font-size: .9em; word-break: break-word; }
+  nav.toc { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; }
+  nav.toc ol { margin: 0; padding-left: 20px; columns: 2; column-gap: 32px; }
+  nav.toc a { color: var(--text); text-decoration: none; }
+  nav.toc a:hover { color: var(--accent); }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 4px 20px 12px; margin: 16px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 4px; font-size: .94rem; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: .82rem; text-transform: uppercase; letter-spacing: .04em; }
+  td.pick { color: var(--good); font-weight: 600; white-space: nowrap; }
+  td.no { color: var(--muted); white-space: nowrap; }
+  .tablewrap { overflow-x: auto; }
+  .note { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 14px 0; }
+  .warn { border-left-color: var(--warn); background: var(--warn-soft); }
+  .ok { border-left-color: var(--good); background: var(--good-soft); }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0; }
+  .step { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: .9rem; }
+  .step b { display: block; color: var(--accent); font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; }
+  .arrow { color: var(--muted); }
+  .fail { border-color: var(--warn); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 16px 0; }
+  .grid .card { margin: 0; padding: 12px 16px; }
+  .grid .card h4 { margin: 0 0 4px; font-size: .95rem; }
+  .grid .card p { margin: 0; color: var(--muted); font-size: .9rem; }
+  .theme { position: fixed; top: 12px; right: 12px; background: var(--surface); color: var(--text); border: 1px solid var(--line);
+    border-radius: 999px; padding: 6px 12px; font: inherit; font-size: .85rem; cursor: pointer; }
+  @media (max-width: 600px) { nav.toc ol { columns: 1; } h1 { font-size: 1.6rem; } }
+</style>
+</head>
+<body>
+<button class="theme" id="theme" type="button" aria-label="Switch light or dark theme">◐ Theme</button>
+<main>
+  <h1>What we did to make Cinex360 safe to go live</h1>
+  <p class="lede">A plain-language walkthrough of the 14 November 2026 session on branch <code>local-crm-pos</code>:
+    what changed, why it was needed, how it works, and why we picked one approach over the others.</p>
+
+  <nav class="toc" aria-label="Contents">
+    <ol>
+      <li><a href="#start">Where we started</a></li>
+      <li><a href="#encrypt">Encrypting restaurants' passwords and tokens</a></li>
+      <li><a href="#leak">A leak we found and fixed</a></li>
+      <li><a href="#ci">Automatic checks (CI)</a></li>
+      <li><a href="#deploy">Deploying with backup and rollback</a></li>
+      <li><a href="#libs">Updating vulnerable libraries</a></li>
+      <li><a href="#csp">Browser security headers</a></li>
+      <li><a href="#server">Locking down the server</a></li>
+      <li><a href="#photo">A cap on paid photo reads</a></li>
+      <li><a href="#tests">What was tested, and what wasn't</a></li>
+      <li><a href="#next">What you need to do next</a></li>
+    </ol>
+  </nav>
+
+  <!-- 1 -->
+  <h2 id="start"><span class="num">1</span>Where we started</h2>
+  <p>HANDOFF.md listed what was left before launch. Most of it needs you in person: creating the Oracle server,
+    DNS at GoDaddy, the Resend account, MFA, and the Meta and Google applications. Those involve sign-ins, payment
+    cards and accepting terms, which Claude shouldn't do for you.</p>
+  <p>Step 3 of the hand-off was the part Claude could do alone: <b>credential encryption, CI/CD and security
+    hardening</b>. GO_LIVE.md also had two code items still open: encrypting secrets stored in the database, and
+    limiting the paid photo-reading endpoint. That's what this session covered.</p>
+  <div class="note">One correction to the hand-off: it said the work wasn't committed. It is (commit <code>83e0ab1</code>), but it
+    hasn't been pushed to GitHub yet. This session's changes are not committed.</div>
+
+  <!-- 2 -->
+  <h2 id="encrypt"><span class="num">2</span>Encrypting restaurants' passwords and tokens</h2>
+  <h3>The problem</h3>
+  <p>When a restaurant connects Square, Cinex360 stores a Square <b>access token</b>, which works like a key to their
+    sales data. For guest WiFi it stores the <b>WiFi controller's password</b>. Both were saved in the database as plain text.</p>
+  <p>If anyone ever got a copy of the database (a lost backup file, a server break-in, a mistake in a query), they
+    would have working keys to every restaurant's Square account and WiFi equipment. That's the kind of incident
+    that ends a young company's reputation, and under the PDPA you'd be expected to have taken reasonable precautions.</p>
+
+  <h3>How it works now</h3>
+  <ul>
+    <li>A new file, <code>backend/secretbox.py</code>, encrypts each secret before it's saved and decrypts it only at the moment it's used
+      (for example, right before calling Square).</li>
+    <li>Encrypted values look like <code>enc:v1:gAAAAB…</code>. The <code>enc:v1:</code> label tells the app it's encrypted, and which version of the scheme was used.</li>
+    <li>The encryption key is a new setting, <code>SECRETS_KEY</code>. It lives only in the server's settings file
+      (<code>deploy/.env</code>), never in the database, in Git or in chat. The server generates it on the first deploy.</li>
+    <li>The app never sends these secrets back to the browser. The settings screens only show "a password is saved".</li>
+  </ul>
+  <div class="flow" aria-label="How a Square token is stored and used">
+    <div class="step"><b>Owner</b>pastes Square token</div><span class="arrow">→</span>
+    <div class="step"><b>API</b>encrypts with SECRETS_KEY</div><span class="arrow">→</span>
+    <div class="step"><b>Database</b>stores enc:v1:…</div><span class="arrow">→</span>
+    <div class="step"><b>Daily import</b>decrypts, calls Square</div>
+  </div>
+
+  <h3>Safety details</h3>
+  <ul>
+    <li><b>Production refuses to start without a key.</b> We'd rather the server fail loudly on deploy day than run
+      for weeks with no real key in place.</li>
+    <li><b>Old plain-text values still work.</b> Anything saved before this change is read as it is and encrypted the
+      next time it's saved. The script <code>scripts/encrypt_secrets.py</code> encrypts them all at once.</li>
+    <li><b>The key can be changed (rotated).</b> Set <code>SECRETS_KEY=new,old</code>, run the script to re-encrypt
+      everything with the new key, then remove the old one.</li>
+    <li><b>If the key is lost or wrong,</b> nothing crashes. The app treats the secret as "not saved" and asks the
+      owner to enter it again.</li>
+  </ul>
+
+  <h3>Why this way</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Option</th><th></th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Encrypt in the app with a key in the server's settings file (Fernet, from the widely used <code>cryptography</code> library)</td><td class="pick">Chosen</td>
+        <td>Free, works on the Oracle pilot today, no extra service. Fernet is a well-reviewed "hard to misuse" recipe:
+          it encrypts <i>and</i> detects tampering, so we aren't designing our own crypto.</td></tr>
+      <tr><td>Oracle Vault / Google Cloud KMS</td><td class="no">Later</td>
+        <td>Stronger (the key never sits on the server's disk), but it means more setup, possible cost and ties us to one cloud.
+          The code is written so the key source can be swapped for a vault later without touching the rest.</td></tr>
+      <tr><td>Hash them, like user passwords</td><td class="no">Not possible</td>
+        <td>A hash can't be reversed. We need the original token to call Square, so it has to be <i>encryption</i>, not hashing.</td></tr>
+      <tr><td>Encrypt inside PostgreSQL (pgcrypto)</td><td class="no">Rejected</td>
+        <td>The key would travel inside database queries and could end up in database logs, next to the data it protects.</td></tr>
+      <tr><td>Reuse the existing login secret (<code>JWT_SECRET</code>)</td><td class="no">Rejected</td>
+        <td>Changing the login secret (for example, after a suspected leak) would then make every saved token unreadable.
+          Two separate keys mean each can be changed on its own. Locally, for convenience only, a key is derived from it.</td></tr>
+      <tr><td>A separate key per restaurant</td><td class="no">Not yet</td>
+        <td>Adds complexity with little benefit while everything runs on one server.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="note warn"><b>Important:</b> after the first deploy, copy <code>SECRETS_KEY</code> from the server's <code>deploy/.env</code>
+    into a password manager. If the server is lost and the key with it, restaurants have to reconnect Square and WiFi.</div>
+
+  <!-- 3 -->
+  <h2 id="leak"><span class="num">3</span>A leak we found and fixed</h2>
+  <p>While wiring in the encryption, we checked every place the app sends settings back to the browser. The
+    <b>Capture settings</b> screen (<code>GET /api/capture/settings</code>) was returning the restaurant's <i>entire</i>
+    settings record, and that record also holds the WiFi settings, <b>including the controller password in plain text</b>.</p>
+  <p>Only the restaurant's own owners and managers could see it, so it wasn't public. But a password should never
+    reach a browser at all: it can be cached, captured by a browser extension, or seen in developer tools on a shared counter tablet.</p>
+  <p><b>Fix:</b> that screen now returns only the capture settings it actually uses (welcome offer, consent wording, stamps,
+    feedback reward, WhatsApp). A new test checks that no WiFi data, encrypted or not, comes back from it.</p>
+
+  <!-- 4 -->
+  <h2 id="ci"><span class="num">4</span>Automatic checks on every change (CI)</h2>
+  <p>"CI" (continuous integration) means GitHub runs a set of checks every time code is pushed. Once <code>main</code> is
+    protected, nothing can be merged unless every check passes. This catches broken code and known security problems
+    before they reach restaurants, instead of relying on someone remembering to run the tests.</p>
+  <p>The checks are in <code>.github/workflows/ci.yml</code>, in four groups that run side by side:</p>
+  <div class="grid">
+    <div class="card"><h4>Backend tests</h4><p>All unit and integration tests, against a throwaway PostgreSQL database. Then pip-audit for Python libraries with known vulnerabilities.</p></div>
+    <div class="card"><h4>Frontend tests and build</h4><p>The Jest tests, the production build, then yarn audit for vulnerable JavaScript libraries.</p></div>
+    <div class="card"><h4>Security scans</h4><p>gitleaks looks for passwords or keys committed by mistake (in the whole history). Bandit and Semgrep look for risky code patterns.</p></div>
+    <div class="card"><h4>Docker images</h4><p>Builds both images and scans them with Trivy for fixable serious vulnerabilities in the operating-system packages.</p></div>
+  </div>
+
+  <h3>Choices we made, and why</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Decision</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>GitHub Actions, not GitLab</td>
+        <td>Already decided in the hand-off: the code is on GitHub, there are about 5× more free CI minutes, and Dependabot is free.</td></tr>
+      <tr><td>Library audits fail only on <b>high and critical</b> issues, and only for libraries that reach users</td>
+        <td>The React toolchain (Create React App) carries dozens of low/moderate warnings in development-only tools that
+          never ship to the browser. If CI failed on all of them it would be red all the time, and people learn to ignore
+          a check that's always red. We block on what matters and Dependabot keeps chipping away at the rest.</td></tr>
+      <tr><td>Semgrep reports <b>errors only</b>; Bandit medium and above</td>
+        <td>Same reason: low-confidence "maybe" warnings create noise. We ran Bandit locally first. It found one real
+          item (a SHA-1 hash flagged as weak), which we fixed: it's used only to spot duplicate bills, not for security, and now says so.</td></tr>
+      <tr><td>gitleaks and Trivy run as <b>pinned Docker images</b>, not GitHub "Marketplace actions"</td>
+        <td>The gitleaks action needs a paid licence for organisation accounts. More generally, third-party actions run with
+          access to your repository, and a tag can be moved to different code. A fixed image version is simpler to audit and harder to tamper with.</td></tr>
+      <tr><td>Test passwords in the workflow file are fake (<code>ci-only-…</code>)</td>
+        <td>The CI database is created and destroyed for each run, so it needs no real secrets. Real keys never go into GitHub.</td></tr>
+    </tbody>
+  </table></div>
+
+  <!-- 5 -->
+  <h2 id="deploy"><span class="num">5</span>Deploying with automatic backup and rollback</h2>
+  <p>Before this session, a deploy copied the code and restarted everything. If the new version was broken, the site stayed broken
+    until someone fixed it by hand. Now every deploy, from your PC or from GitHub, goes through one script on the server,
+    <code>deploy/release.sh</code>:</p>
+  <div class="flow" aria-label="Deploy steps">
+    <div class="step"><b>1</b>Update settings</div><span class="arrow">→</span>
+    <div class="step"><b>2</b>Back up database and photos</div><span class="arrow">→</span>
+    <div class="step"><b>3</b>Label current version "previous"</div><span class="arrow">→</span>
+    <div class="step"><b>4</b>Build and start new version</div><span class="arrow">→</span>
+    <div class="step"><b>5</b>Health check</div><span class="arrow">→</span>
+    <div class="step fail"><b>If it fails</b>Switch back to "previous"</div>
+  </div>
+  <p>On GitHub, the <b>Deploy</b> workflow is a button you press (Actions → Deploy → Run workflow). It only runs from <code>main</code>.</p>
+
+  <h3>Why this way</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Option</th><th></th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Deploy is a <b>button</b>, not automatic on every merge</td><td class="pick">Chosen</td>
+        <td>During the pilot you decide when restaurants see a change (for example, not during Friday dinner service). It can become automatic later.</td></tr>
+      <tr><td>Build on the Oracle server itself</td><td class="pick">Chosen</td>
+        <td>The server is ARM. Building there is native and fast, uses almost no GitHub minutes, and needs no image registry or registry passwords.</td></tr>
+      <tr><td>Build in GitHub and push images to a registry</td><td class="no">Rejected for now</td>
+        <td>Needs slow ARM emulation on GitHub's machines, plus a registry account and credentials.</td></tr>
+      <tr><td>Copy the code over SSH (same as <code>deploy.sh</code>)</td><td class="pick">Chosen</td>
+        <td>One path for both manual and GitHub deploys, so both are tested by the same use. The server holds no GitHub credential at all.</td></tr>
+      <tr><td>Server pulls from GitHub with a read-only deploy key (mentioned in the hand-off)</td><td class="no">Not needed</td>
+        <td>Works too, but adds a GitHub key on the server and a second way of deploying to keep in sync.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="note warn"><b>Why the database isn't rolled back automatically:</b> rollback switches the <i>code</i> back, but not the
+    database. Restoring the database automatically would throw away anything diners or staff saved after the backup
+    (sign-ups, redemptions). That decision should be made by a person. The backup taken in step 2 is there if it's needed (DEPLOY.md, "Restore").</div>
+
+  <h3>Dependabot</h3>
+  <p><code>.github/dependabot.yml</code> makes GitHub open a pull request each week when a library, Docker base image or GitHub action
+    has an update, and straight away for security fixes. CI then tests each update before you merge it.</p>
+
+  <!-- 6 -->
+  <h2 id="libs"><span class="num">6</span>Updating vulnerable libraries</h2>
+  <p>Running the audits locally (before writing CI, so CI wouldn't start out red) found known vulnerabilities:</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Library</th><th>Used for</th><th>Change</th></tr></thead>
+    <tbody>
+      <tr><td>pillow</td><td>Processing uploaded photos</td><td>12.3 → 13.0. It handles files from the internet, so its many image-parsing fixes matter.</td></tr>
+      <tr><td>certifi, dnspython, opentelemetry-api</td><td>HTTPS certificates, DNS, tracing (indirect)</td><td>Patch updates</td></tr>
+      <tr><td>axios</td><td>Every call from the website to the API</td><td>1.18 → 1.21.1</td></tr>
+      <tr><td>zod</td><td>Form validation (installed, currently unused)</td><td>3.24 → 4.6.7</td></tr>
+      <tr><td>shell-quote, follow-redirects, launch-editor, body-parser, svgo</td><td>Build and dev-server tools inside Create React App</td><td>Pinned to fixed versions with "resolutions"</td></tr>
+    </tbody>
+  </table></div>
+  <p>After the updates, both audits came back clean at high/critical level, all tests passed and the production build worked.</p>
+
+  <!-- 7 -->
+  <h2 id="csp"><span class="num">7</span>Browser security headers</h2>
+  <p>Caddy (the web server) already sent several protective headers. We added two:</p>
+  <ul>
+    <li><b>Content Security Policy (CSP):</b> a list of where the browser may load scripts, styles, fonts and images from.
+      If an attacker ever managed to inject a script into a page (for example, through a customer's name containing code),
+      the browser would refuse to run it, because only scripts from cinex360.com itself are allowed.</li>
+    <li><b>Cross-Origin-Opener-Policy:</b> stops other websites opened from ours (or that open ours) from reaching into our page.</li>
+  </ul>
+  <h3>What the policy allows, and why</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Type</th><th>Allowed from</th><th>Reason</th></tr></thead>
+    <tbody>
+      <tr><td>Scripts</td><td>Our site only</td><td>The main protection. No inline scripts and no outside scripts.</td></tr>
+      <tr><td>Styles</td><td>Our site, inline, Google Fonts</td><td>React and the animation library set styles directly on elements, so inline styles must be allowed. They can't run code.</td></tr>
+      <tr><td>Fonts</td><td>Our site, Google Fonts</td><td>The Manrope font.</td></tr>
+      <tr><td>Images</td><td>Our site, <code>data:</code>, <code>blob:</code>, Unsplash</td><td>QR codes are generated as <code>data:</code> images; photo previews use <code>blob:</code>; the demo uses one Unsplash photo.</td></tr>
+      <tr><td>Being framed by other sites</td><td>Nobody</td><td>Prevents "clickjacking", where our page is hidden inside another site to trick clicks.</td></tr>
+    </tbody>
+  </table></div>
+  <p><b>One code change was needed:</b> the "Print" button for QR table cards opened a new window containing a small inline script
+    that triggered printing. The new policy would block that script, so printing is now triggered from the main page instead. It looks the same to the user.</p>
+  <p><b>Alternative not taken:</b> "nonces" (a random code per page load that marks trusted inline scripts). The site is served
+    as static files, so there's no server code to generate one per request. Removing the only inline script was simpler.</p>
+  <div class="note warn">A wrong CSP breaks pages silently: the browser only reports it in the developer console. After the first deploy,
+    open the site with the console visible and check fonts, QR codes, photos and the counter's camera scanner. This is on GO_LIVE.md.</div>
+
+  <!-- 8 -->
+  <h2 id="server"><span class="num">8</span>Locking down the server</h2>
+  <p><code>deploy/server-setup.sh</code> (run once when the server is first prepared) now also:</p>
+  <ul>
+    <li><b>Allows SSH logins by key only</b>, with no passwords and no direct "root" login. Bots try password logins on every public
+      server all day; with keys only, those attempts can't succeed. Oracle's images mostly do this already; writing it down
+      makes sure it stays true if the image changes.</li>
+    <li><b>Checks the SSH configuration before applying it.</b> If the check fails, the change is removed, so a mistake can't lock us out of the server.</li>
+    <li><b>Installs fail2ban</b>, which blocks an IP address for an hour after 5 failed SSH logins in 10 minutes. It cuts log noise and slows down attackers.</li>
+  </ul>
+  <p><b>Not done, on purpose:</b> moving SSH to a different port. It hides SSH from some bots, but adds nothing real against a targeted
+    attacker, and it means changing Oracle's Security List and every script. Key-only login is the real protection.</p>
+
+  <!-- 9 -->
+  <h2 id="photo"><span class="num">9</span>A cap on paid photo reads</h2>
+  <p>Reading a photo of a POS report or a printed menu calls Claude, which costs money per photo. Without a limit, a bug in the app,
+    a stuck "retry" loop or a misused account could run up a large bill overnight.</p>
+  <ul>
+    <li>Each restaurant can read up to <b>10 photos an hour and 40 a day</b>, counting POS reports and menus together.</li>
+    <li>Over the limit, the owner sees a friendly message ("Please try again a little later") instead of an error.</li>
+    <li>The numbers are settings (<code>AI_PHOTOS_PER_HOUR</code>, <code>AI_PHOTOS_PER_DAY</code>), so they can change without new code.</li>
+  </ul>
+  <h3>Why this way</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Option</th><th></th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Count attempts in the existing <code>login_attempts</code> table</td><td class="pick">Chosen</td>
+        <td>The app already rate-limits logins and public sign-ups this way, and old rows are cleaned up nightly. No database change and no new service needed.</td></tr>
+      <tr><td>Charge photo reads in credits, like AI images</td><td class="no">Rejected</td>
+        <td>Reading a POS report is how restaurants get their sales data in; it's core, not an extra. Charging for it would discourage the habit the product depends on.</td></tr>
+      <tr><td>A dedicated rate-limiting service (e.g. Redis)</td><td class="no">Not needed yet</td>
+        <td>Another service to run and back up, for traffic a pilot doesn't have.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Separately, set a <b>monthly spend limit</b> in the Anthropic Console when you create the API key. The cap protects against one restaurant; the spend limit protects against everything.</p>
+
+  <!-- 10 -->
+  <h2 id="tests"><span class="num">10</span>What was tested, and what wasn't</h2>
+  <div class="note ok">
+    <b>Passed:</b> all 189 backend unit and integration tests (including new ones for encryption, key rotation, the leak fix and the photo cap),
+    all 29 frontend tests, and the production website build. gitleaks found no leaked secrets in the Git history.
+  </div>
+  <div class="note warn">
+    <b>Not checked locally:</b>
+    <ul>
+      <li>The Docker image scan (Trivy). This PC's antivirus intercepts HTTPS, which breaks the image build without an extra certificate, and running the scan that way was blocked. GitHub runs it on the first push. If it finds a fixable issue in the base images, the first CI run may fail and need a small update.</li>
+      <li>The GitHub workflows themselves. They have never run, because nothing has been pushed yet.</li>
+      <li>The older <code>tests/*.py</code> suite, which needs a running local server.</li>
+      <li>The new security headers and server hardening. These only take effect on the real server.</li>
+    </ul>
+  </div>
+
+  <!-- 11 -->
+  <h2 id="next"><span class="num">11</span>What you need to do next</h2>
+  <ol>
+    <li><b>Approve committing and pushing</b> this work to GitHub. CI then runs for the first time.</li>
+    <li><b>Protect <code>main</code></b> on GitHub (Settings → Branches → require the CI checks to pass).</li>
+    <li>Carry on with the hand-off's own steps: <b>Oracle server, ports, budget alert, admins and MFA</b>, then <b>DNS and Resend</b>.</li>
+    <li>Once the server exists: add the <b><code>DEPLOY_HOST</code> and <code>DEPLOY_SSH_KEY</code></b> secrets in GitHub so the Deploy button works
+      (Claude can generate a separate deploy key for this).</li>
+    <li>After the first deploy: <b>save <code>SECRETS_KEY</code> in a password manager</b>, and <b>check the site with the browser console open</b>.</li>
+  </ol>
+  <p style="color:var(--muted); margin-top:40px; font-size:.9rem">Files changed this session include backend/secretbox.py, backend/wifi.py, backend/pos_sources.py, backend/capture.py,
+    backend/pos_photo.py, backend/scripts/encrypt_secrets.py, .github/workflows/ci.yml and deploy.yml, .github/dependabot.yml, deploy/release.sh,
+    deploy/deploy.sh, deploy/Caddyfile, deploy/server-setup.sh, deploy/env.template, deploy/init-env.sh, frontend/package.json, HANDOFF.md and GO_LIVE.md.</p>
+</main>
+<script>
+  (function () {
+    var root = document.documentElement, btn = document.getElementById("theme");
+    try { var saved = localStorage.getItem("theme"); if (saved) root.setAttribute("data-theme", saved); } catch (e) {}
+    btn.addEventListener("click", function () {
+      var dark = root.getAttribute("data-theme") ? root.getAttribute("data-theme") === "dark"
+        : window.matchMedia("(prefers-color-scheme: dark)").matches;
+      var next = dark ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      try { localStorage.setItem("theme", next); } catch (e) {}
+    });
+  })();
+</script>
+</body>
+</html>

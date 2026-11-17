@@ -1,9 +1,11 @@
 """Integration tests: automatic POS imports from a link, emailed reports and Square (all external calls faked)."""
 import base64
+import uuid
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
+import models
 import pos_sources
 from db import SessionLocal
 from .conftest import signup
@@ -148,6 +150,9 @@ async def test_square_connector(make_client, monkeypatch):
     s = (await owner.post("/api/pos/sources", json={"kind": "square", "name": "Square", "square": {
         "access_token": "EAAA-test", "location_id": "L1", "environment": "sandbox"}})).json()
     assert s["config"] == {"location_id": "L1", "environment": "sandbox", "access_token_set": True}
+    async with SessionLocal() as session:
+        stored = (await session.get(models.PosSource, uuid.UUID(s["id"]))).config["access_token"]
+    assert stored.startswith("enc:v1:") and "EAAA" not in stored
     r = (await owner.post(f"/api/pos/sources/{s['id']}/run")).json()
     assert r["status"] == "ok" and r["imported"] == 2 and r["revenue"] == 32.5
     assert fake.requests[0]["url"] == "https://connect.squareupsandbox.com/v2/payments"
@@ -181,3 +186,17 @@ async def test_integrations_status_and_access(make_client):
     assert (await other.post(f"/api/pos/sources/{sid}/run")).status_code == 404
     assert (await other.delete(f"/api/pos/sources/{sid}")).status_code == 404
     assert (await owner.delete(f"/api/pos/sources/{sid}")).status_code == 204
+
+
+async def test_photo_reads_are_capped_per_restaurant(make_client, monkeypatch):
+    import pos_photo
+    monkeypatch.setattr(pos_photo, "PHOTOS_PER_HOUR", 2)
+    owner = await owner_client(make_client)
+    send = lambda: owner.post("/api/pos/photo", files={"file": ("report.jpg", b"not an image", "image/jpeg")})  # noqa: E731
+    assert (await send()).status_code != 429
+    assert (await send()).status_code != 429
+    r = await send()
+    assert r.status_code == 429 and "an hour" in r.json()["detail"]
+    # Another restaurant has its own allowance
+    other = await owner_client(make_client)
+    assert (await other.post("/api/pos/photo", files={"file": ("r.jpg", b"x", "image/jpeg")})).status_code != 429

@@ -24,7 +24,13 @@ Cowork, or a person). Details live in the linked files:
   - plus everything built earlier: capture, campaigns, results, WiFi, POS imports, inventory.
 - **Tests:** 221 backend, 29 frontend, 7 browser walkthroughs, all passing.
 - **Production setup is ready but not deployed:** Docker, Caddy (HTTPS), nightly backups of the database and photos, and a deploy script in `deploy/`.
-- **Not committed yet:** only commit `1ec70d7` (branch `local-crm-pos`) is in Git. About 120 files are uncommitted. The repo is `github.com/cinexstudio12/CINEX360-EMERGENT` (private).
+- **Committed, not pushed:** the work is in commit `83e0ab1` on branch `local-crm-pos` (local only). The repo is `github.com/cinexstudio12/CINEX360-EMERGENT` (private).
+- **Done 14 November (second session), not yet committed:**
+  - **Credential encryption:** Square tokens and WiFi controller passwords are encrypted with `SECRETS_KEY` (`backend/secretbox.py`); production won't start without it. `init-env.sh` generates it. `scripts/encrypt_secrets.py` encrypts older plain values and re-encrypts after a key change.
+  - **Leak fixed:** `GET /api/capture/settings` was returning the whole business settings, including the WiFi controller password. It now returns only the capture settings.
+  - **CI/CD:** `.github/workflows/ci.yml` (tests, build, pip-audit, yarn audit, gitleaks, Bandit, Semgrep, Trivy), `deploy.yml` (manual deploy), `dependabot.yml`. Deploys now go through `deploy/release.sh`: backup, then build, then health check, with automatic rollback to the previous images.
+  - **Vulnerable libraries updated:** pillow 13, certifi, dnspython, opentelemetry-api, axios 1.21.1, zod 4.6.7, plus pinned build-tool sub-dependencies. pip-audit and yarn audit (high/critical) are clean.
+  - **Hardening:** Content Security Policy and COOP headers in Caddy; key-only SSH and fail2ban in `server-setup.sh`. POS and menu photo reads are capped per restaurant (`AI_PHOTOS_PER_HOUR`=10, `AI_PHOTOS_PER_DAY`=40).
 - **Waiting on outside approvals:** Instagram (Meta App Review), Google Business Profile API, WhatsApp (Meta Tech Provider or a partner).
 
 ## 2. Decisions made
@@ -176,7 +182,7 @@ no 5-user cap on free private groups, and nothing to move. GitHub's paid CodeQL 
 |---|---|---|
 | Owners' and staff passwords | Database | **One-way argon2 hash**; nobody can read them |
 | Login sessions | Browser cookie | Can't be read by page scripts, HTTPS only, can be revoked |
-| **Restaurants' connected accounts** (Square token, WiFi controller password; later Instagram, Google, WhatsApp) | Database | Never shown back in the app. **Currently unencrypted.** **To do before any real restaurant connects anything:** encrypt them with a key kept only on the server (later Oracle Vault) |
+| **Restaurants' connected accounts** (Square token, WiFi controller password; later Instagram, Google, WhatsApp) | Database | Never shown back in the app. **Encrypted** with `SECRETS_KEY`, which is kept only in the server's `deploy/.env` (later Oracle Vault) |
 | Platform keys (Anthropic, OpenAI, Resend, Meta) | Server settings file `deploy/.env`, readable only by the server user | Never in Git or chat. GitHub only holds the deploy key and server address |
 | Diners' data | PostgreSQL on the server | Not reachable from the internet; Oracle encrypts disks at rest; backups encrypted before leaving the server |
 | Instagram, Google and Square connections | Database (encrypted) | Use their official **"Connect" (OAuth)** buttons, so restaurants never give us passwords. We keep only access tokens they can revoke |
@@ -204,7 +210,7 @@ would have to reconnect their accounts.
 
 1. Create the Oracle server, open the ports, add the budget alert, admins and MFA (sections 4–5). Send the IP.
 2. Resend account, DNS records, `backend/.env.production` (section 3, items 5–7).
-3. Approve committing and pushing. Claude then adds CI/CD, credential encryption and security hardening (sections 7–9).
+3. Approve committing and pushing. CI/CD, credential encryption and security hardening are built (see Status). After pushing: protect `main` so the CI checks must pass, then add the `DEPLOY_HOST` / `DEPLOY_SSH_KEY` secrets (see `.github/workflows/deploy.yml`). **Save `SECRETS_KEY` from the server's `deploy/.env` in a password manager** after the first deploy.
 4. First deployment and checks (DEPLOY.md, step 6).
 5. Pilot agreement with DPA and updated privacy policy (section 6). Claude can draft both; a lawyer should check them.
 6. Start the Meta and Google applications (MVP_PLAN.md, Phase 0).
