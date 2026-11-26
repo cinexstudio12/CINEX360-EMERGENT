@@ -920,6 +920,9 @@ async def put_settings(payload: InventorySettingsIn, user: models.User = Depends
             wa = normalize_phone(payload.whatsapp_to)
         except ValueError:
             raise HTTPException(status_code=422, detail="Enter a valid WhatsApp number")
+    if payload.outlet_id and not await session.scalar(select(models.Outlet.id).where(
+            models.Outlet.id == payload.outlet_id, models.Outlet.business_id == user.business_id)):
+        raise HTTPException(status_code=422, detail="Unknown outlet")
     b = await session.get(models.Business, user.business_id)
     current = inventory_settings(b)
     new = payload.model_dump(mode="json") | {"whatsapp_to": wa, "last_reminder_date": current["last_reminder_date"]}

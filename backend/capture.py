@@ -544,6 +544,8 @@ async def put_settings(payload: SettingsIn, user: models.User = Depends(manager_
             models.Business.id != b.id, models.Business.settings["whatsapp"]["phone_number_id"].astext == phone_id)):
         raise HTTPException(status_code=409, detail="This WhatsApp number is already connected to another business")
     changes = json.loads(payload.model_dump_json(exclude_none=True))
+    await offers.check_outlets(session, b.id, changes.get("welcome_offer"), changes.get("feedback_reward"),
+                               (changes.get("stamps") or {}).get("reward"))
     b.settings = _merge(b.settings or {}, changes)
     await session.commit()
     return _settings_out(b)

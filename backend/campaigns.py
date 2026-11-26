@@ -477,6 +477,7 @@ async def create_campaign(payload: CampaignCreate, user: models.User = Depends(m
     except ValidationError as e:
         err = e.errors()[0]
         raise HTTPException(status_code=422, detail=str(err["msg"]).removeprefix("Value error, "))
+    await offers.check_outlets(session, user.business_id, data.model_dump(mode="json")["offer"])
     c = models.Campaign(id=uuid.uuid4(), business_id=user.business_id, kind=payload.kind, status="draft", created_by_user_id=user.id)
     _apply(c, data)
     session.add(c)
@@ -497,6 +498,7 @@ async def update_campaign(campaign_id: uuid.UUID, payload: CampaignIn, user: mod
     c = await _campaign(session, user, campaign_id)
     if c.status == "ended":
         raise HTTPException(status_code=409, detail="This campaign has ended. Duplicate it to send again.")
+    await offers.check_outlets(session, user.business_id, payload.model_dump(mode="json")["offer"])
     _apply(c, payload)
     await session.commit()
     return campaign_out(c)

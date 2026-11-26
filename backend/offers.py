@@ -6,6 +6,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import List, Literal, Optional
 from zoneinfo import ZoneInfo
 
+from fastapi import HTTPException
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -134,6 +135,15 @@ def describe(offer: dict) -> str:
     if offer.get("valid_days") is not None or offer.get("valid_from"):
         extra += ", " + describe_times({"days": offer.get("valid_days"), "from": offer.get("valid_from"), "to": offer.get("valid_to")})
     return f"{offer['title']} (valid {offer.get('expiry_days', 30)} days{extra})"
+
+
+async def check_outlets(session: AsyncSession, business_id: uuid.UUID, *offers_: Optional[dict]) -> None:
+    """An offer limited to one outlet must name one of this business's own outlets."""
+    for o in offers_:
+        outlet_id = (o or {}).get("outlet_id")
+        if outlet_id and not await session.scalar(select(models.Outlet.id).where(
+                models.Outlet.id == uuid.UUID(str(outlet_id)), models.Outlet.business_id == business_id)):
+            raise HTTPException(status_code=422, detail="Unknown outlet")
 
 
 async def issue(session: AsyncSession, business_id: uuid.UUID, customer_id: uuid.UUID, offer: dict, kind: str,

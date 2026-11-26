@@ -16,7 +16,7 @@ Tick items off as they are completed and add new ones as they come up.
 
 - [x] **Protect `GET /api/leads`**: it currently returns every lead (names, emails, businesses) to anyone. Restrict it to internal admins, or remove it. *Done: only emails in ADMIN_EMAILS can list leads.*
 - [x] Decide whether to keep `/docs` and `/openapi.json` public in production; turn them off if not needed. *Done: off in production (DOCS_ENABLED=false).*
-- [ ] Every CRM endpoint must require `auth.current_user` and filter by the user's `business_id`, so one business can never read another's data.
+- [x] Every CRM endpoint must require `auth.current_user` and filter by the user's `business_id`, so one business can never read another's data. *Done: all routes audited; `tests/integration/test_tenant_isolation.py` checks every id route across two businesses and fails if a new non-public route has no login.*
 - [x] Rate-limit the POS photo endpoint (`POST /api/pos/photo`) per business. Each photo is a paid Claude API call. *Done: POS and menu photos share a per-restaurant cap (AI_PHOTOS_PER_HOUR, AI_PHOTOS_PER_DAY).*
 - [x] Put a request size limit (about 10 MB) in front of the API at the load balancer or Cloud Run level, as well as in the app. *Done: Caddy limits /api requests to 20 MB.*
 
