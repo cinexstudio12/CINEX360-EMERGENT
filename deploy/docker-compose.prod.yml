@@ -84,13 +84,25 @@ services:
       api: { condition: service_started }
     logging: *logging
 
-  # Nightly database dump and photo archive at 3am Singapore time, kept for BACKUP_KEEP_DAYS days, in deploy/backups/
+  # Nightly database dump and photo archive at 3am Singapore time, kept for BACKUP_KEEP_DAYS days, in deploy/backups/,
+  # then an encrypted off-site copy (restic) when the OFFSITE_S3_* settings are filled in
   backup:
-    image: postgres:17
+    build:
+      context: .
+      dockerfile: backup.Dockerfile
+    image: cinex360-backup:latest
     restart: unless-stopped
     environment:
       PGPASSWORD: ${POSTGRES_PASSWORD}
       BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      OFFSITE_S3_ENDPOINT: ${OFFSITE_S3_ENDPOINT:-}
+      OFFSITE_S3_REGION: ${OFFSITE_S3_REGION:-}
+      OFFSITE_S3_BUCKET: ${OFFSITE_S3_BUCKET:-}
+      OFFSITE_S3_ACCESS_KEY_ID: ${OFFSITE_S3_ACCESS_KEY_ID:-}
+      OFFSITE_S3_SECRET_ACCESS_KEY: ${OFFSITE_S3_SECRET_ACCESS_KEY:-}
+      OFFSITE_BACKUP_PASSWORD: ${OFFSITE_BACKUP_PASSWORD:-}
+      OFFSITE_KEEP_DAILY: ${OFFSITE_KEEP_DAILY:-30}
+      OFFSITE_KEEP_MONTHLY: ${OFFSITE_KEEP_MONTHLY:-12}
     volumes:
       - ./backups:/backups
       - ./backup.sh:/backup.sh:ro

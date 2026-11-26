@@ -83,12 +83,58 @@ Connect: `ssh -i ~/.ssh/cinex360_deploy ubuntu@<server-ip>`, then `cd /opt/cinex
 | Back up now | `sudo docker compose -f docker-compose.prod.yml exec backup sh /backup.sh now` |
 | Database shell | `sudo docker compose -f docker-compose.prod.yml exec db psql -U cinex360` |
 
-### Off-server copy of backups
-Backups on the same server don't survive losing the server. Copy them regularly, e.g. weekly from your PC:
-```bash
-scp -i ~/.ssh/cinex360_deploy "ubuntu@<server-ip>:/opt/cinex360/deploy/backups/*.dump" ./cinex360-backups/
-```
-(Later: upload automatically to Oracle Object Storage, which has a free allowance.)
+### Off-site backups (encrypted, Oracle Object Storage)
+Backups on the same server don't survive losing the server. After each nightly backup (and the one before each
+deploy) the `backup` service sends the new database dump and the photo library to an Object Storage bucket,
+**encrypted on the server before upload**. Diners' personal data is in there (PDPA), so the bucket only ever holds
+ciphertext, with no readable file names.
+
+**Tool: [restic](https://restic.net) 0.19.1** (pinned in `deploy/backup.Dockerfile`, multi-arch image incl. ARM).
+Chosen over rclone-crypt or age + rclone because it does all of it in one tested tool: client-side encryption
+(AES-256 with a key derived from `OFFSITE_BACKUP_PASSWORD`), any S3-compatible store (not tied to Oracle),
+built-in retention (`forget --keep-daily/--keep-monthly`), integrity checks (`restic check`) and deduplication.
+Deduplication matters for the free allowance: the photo library is sent as a folder, so each night only new
+photos are uploaded, instead of a fresh full archive every night.
+
+**Retention:** the last 30 daily copies plus one per month for 12 months (`OFFSITE_KEEP_DAILY`,
+`OFFSITE_KEEP_MONTHLY`); until those slots are full restic also keeps the very first copy. Local copies in `deploy/backups/` stay at `BACKUP_KEEP_DAYS` (14).
+
+**Size:** Oracle Always Free includes **20 GiB of Object Storage** per account (Standard + Infrequent + Archive
+combined). Check the bucket's size in the console now and then (Bucket details → "Approximate size").
+
+**Setup (once, in the Oracle console, home region Singapore):**
+1. Storage → Object Storage → Buckets → **Create bucket**: name `cinex360-backups`, Standard tier, keep
+   "Encrypt using Oracle managed keys". Leave visibility **Private**.
+2. Note the **Namespace** (Tenancy details, or the bucket's details page).
+3. Profile (top right) → My profile → **Customer secret keys** → Generate secret key, name `cinex360-backup`.
+   Copy the secret now (it's shown once); the **Access key** is shown in the list afterwards.
+   (Better: create a separate user in a group whose policy only allows
+   `manage objects in compartment <compartment> where target.bucket.name='cinex360-backups'`, and make the key for that user.)
+4. Add to `backend/.env.production` on your PC (deploy.sh uploads them into the server's `deploy/.env`):
+   ```
+   OFFSITE_S3_ENDPOINT=https://<namespace>.compat.objectstorage.ap-singapore-1.oraclecloud.com
+   OFFSITE_S3_REGION=ap-singapore-1
+   OFFSITE_S3_BUCKET=cinex360-backups
+   OFFSITE_S3_ACCESS_KEY_ID=<access key>
+   OFFSITE_S3_SECRET_ACCESS_KEY=<secret key>
+   ```
+5. Deploy, then run "Back up now" and check the end of the output says `Off-site copy done`.
+6. **Save `OFFSITE_BACKUP_PASSWORD` in the password manager** (`grep OFFSITE_BACKUP_PASSWORD deploy/.env` on the
+   server; init-env.sh generates it). Without it the off-site copies can't be decrypted by anyone, including us.
+   On a new server, put the same value in `backend/.env.production` before the first deploy (or copy the old `.env`).
+
+While the storage settings are blank, each run logs `Off-site copy skipped` and the local backups carry on.
+A failed upload logs `OFF-SITE BACKUP FAILED: ...` (`logs backup`), makes "Back up now" exit with code 2, and
+doesn't stop the next night's run; a deploy goes ahead with a warning when only the off-site copy failed.
+
+| Task | Command (on the server, in `/opt/cinex360/deploy`) |
+|---|---|
+| Last night's result | `sudo docker compose -f docker-compose.prod.yml logs backup --since 24h` |
+| List off-site copies | `./restore-offsite.sh list` |
+| Check the copies are intact | `sudo docker compose -f docker-compose.prod.yml exec backup sh /backup.sh check` (monthly: add `--read-data-subset=10%`) |
+
+The whole flow (skip, upload, ciphertext only, wrong password, retention, restore) is tested by
+`deploy/test-offsite-backup.sh`, which runs locally with Docker and a throwaway S3 store.
 
 ### Restore a backup
 ```bash
@@ -100,6 +146,20 @@ sudo docker compose -f docker-compose.prod.yml exec -T db pg_restore -U cinex360
 sudo docker compose -f docker-compose.prod.yml start api jobs
 ```
 A restore was tested on 27 October 2026 (dump → fresh database → same row counts and schema version).
+
+### Restore from an off-site copy
+When the server's own backups are gone (new server, deleted files). The `db` and `backup` services must be running
+with the **same** `OFFSITE_*` settings and `OFFSITE_BACKUP_PASSWORD` as before.
+```bash
+cd /opt/cinex360/deploy
+./restore-offsite.sh list            # copies with their ID and time
+./restore-offsite.sh latest          # or: ./restore-offsite.sh <ID>
+```
+It downloads and decrypts into `deploy/backups/offsite-restore/`, asks before replacing anything, stops `api` and
+`jobs`, replaces the database, copies the photos back into the photo library, and starts `api` and `jobs` again.
+To only download and decrypt a copy (e.g. to look at it), run
+`sudo docker compose -f docker-compose.prod.yml exec backup sh /backup.sh fetch <ID>`, or answer "no" to the question.
+Delete `deploy/backups/offsite-restore/` afterwards: it holds decrypted personal data.
 
 ### Rolling back a bad deploy
 Redeploy the previous version of the code (`git checkout <previous commit>`, then `deploy/deploy.sh <server-ip>`).

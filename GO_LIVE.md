@@ -36,7 +36,9 @@ Tick items off as they are completed and add new ones as they come up.
 - [ ] GoDaddy DNS: `A @` → server IP, `CNAME www` → `cinex360.com`.
 - [ ] Resend: domain verified (SPF/DKIM records in GoDaddy), API key in `backend/.env.production`.
 - [ ] First deploy and the checks in DEPLOY.md step 6 (health, certificate, sign-up email, visitor IPs).
-- [ ] Weekly off-server copy of the backups (or automatic upload to Object Storage).
+- [x] Encrypted off-site copies of the nightly backups (database + photos) to Object Storage. *Built and tested locally on 17 November 2026 (restic, `deploy/test-offsite-backup.sh`); 30 daily + 12 monthly copies.*
+- [ ] Object Storage bucket `cinex360-backups` and a Customer Secret Key created, settings in `backend/.env.production`, first off-site copy checked (DEPLOY.md, "Off-site backups").
+- [ ] **Save the backup encryption key (`OFFSITE_BACKUP_PASSWORD` from the server's `deploy/.env`) in a password manager.** Without it the off-site copies can't be decrypted, and a new server needs the same value.
 - [x] Removed Emergent's analytics and session recording (PostHog) from the website. *Done: it would have recorded owners' screens, including customer data.*
 
 ## Hosting & database (Google Cloud, Singapore) — later, if we move off the Oracle pilot
@@ -89,6 +91,6 @@ Tick items off as they are completed and add new ones as they come up.
 - [ ] **Anthropic API key** (`ANTHROPIC_API_KEY`) with a monthly spend limit in the Anthropic Console. Without it, drafts use templates.
 - [ ] **Image service key** (`OPENAI_API_KEY`, model in `IMAGE_MODEL`) with a monthly spend limit. Compare cost per image against the credit prices in `backend/credits.py` before launch.
 - [ ] Decide the monthly credit allowance per plan (`CREDITS_MONTHLY_ALLOWANCE`, 20 for the pilot) and set `ADMIN_EMAILS` so Cinex360 staff can add credits.
-- [ ] **Photos are personal data too** (diners may appear in them): include the photo library in PDPA deletion requests; off-server copies of `deploy/backups/cinex360-media-*.tar.gz` along with the database dumps.
+- [ ] **Photos are personal data too** (diners may appear in them): include the photo library in PDPA deletion requests; off-server copies of `deploy/backups/cinex360-media-*.tar.gz` along with the database dumps. The encrypted off-site copies keep the photo library and database for up to 12 months: say so in the privacy policy's retention section (erased diners disappear from backups as old copies expire).
 - [ ] Meta's AI label: when Instagram publishing is connected, mark AI-generated and AI-enhanced images as AI when posting, where Meta requires it.
 - [ ] Review the guardrail defaults (20% / S$10 max discount, 300 campaign messages a week) with the first restaurants.

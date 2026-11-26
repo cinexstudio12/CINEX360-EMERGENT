@@ -1,6 +1,7 @@
 # Files that run on the Linux server must keep Unix line endings, even when checked out on Windows
 *.sh text eol=lf
 Dockerfile text eol=lf
+*.Dockerfile text eol=lf
 deploy/Caddyfile text eol=lf
 deploy/env.template text eol=lf
 *.yml text eol=lf

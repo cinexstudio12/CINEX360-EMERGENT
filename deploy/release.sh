@@ -16,7 +16,14 @@ IMAGES=(cinex360-api cinex360-web)
 
 if [ -n "$("${COMPOSE[@]}" ps -q --status running backup 2>/dev/null)" ]; then
   echo "== Backing up before the deploy"
-  "${COMPOSE[@]}" exec -T backup sh /backup.sh now
+  rc=0
+  "${COMPOSE[@]}" exec -T backup sh /backup.sh now || rc=$?
+  if [ "$rc" -eq 2 ]; then
+    echo "!! Local backup done, but the off-site copy failed (see above). Deploying anyway."
+  elif [ "$rc" -ne 0 ]; then
+    echo "!! The pre-deploy backup failed: not deploying."
+    exit 1
+  fi
 else
   echo "== No running backup service yet (first deploy): skipping the pre-deploy backup"
 fi

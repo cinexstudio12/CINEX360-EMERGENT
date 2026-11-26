@@ -167,12 +167,13 @@ no 5-user cap on free private groups, and nothing to move. GitHub's paid CodeQL 
 - Database not reachable from the internet; the app runs as a non-root user.
 - Upload limits; GPS location stripped from photos.
 - Nightly backups (restore tested); Emergent's tracking script removed.
+- Encrypted off-site backups built: after each nightly backup, restic encrypts the database dump and photo library on the server and uploads them to an S3-compatible bucket (Oracle Object Storage), keeping 30 daily + 12 monthly copies; `deploy/restore-offsite.sh` restores. Tested locally; switched on once the bucket and keys are in `deploy/.env` (DEPLOY.md, "Off-site backups").
 - Guardrails and an activity log for every action.
 
 **To add before real clients:**
 - **Server:** SSH by key only (no passwords), fail2ban, firewall limited to 22/80/443, automatic security updates (already on).
 - **Website:** a Content Security Policy and other browser security headers in Caddy.
-- **Encrypted off-server backups** (e.g. Oracle Object Storage, free allowance).
+- **Turn on the off-site backups:** create the Oracle bucket and Customer Secret Key, fill the `OFFSITE_S3_*` settings, and save `OFFSITE_BACKUP_PASSWORD` in a password manager.
 - **Monitoring:** UptimeRobot (downtime alerts), Sentry free tier (errors).
 - **Before launch:** an OWASP ZAP scan against staging, and the GO_LIVE.md review.
 
