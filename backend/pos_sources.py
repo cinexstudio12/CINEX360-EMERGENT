@@ -3,7 +3,8 @@
   url     A link to the POS export (e.g. a Google Sheet published as CSV, a Dropbox link), fetched daily.
   email   The POS emails its daily report to pos-<token>@<INBOUND_EMAIL_DOMAIN>. An inbound email service
           (Postmark, Mailgun, SendGrid...) posts it to /api/webhooks/inbound-email.
-  square  Square's Payments API, read daily with the seller's access token.
+  square  Square's Payments API, read daily. Connected with "Connect with Square" (OAuth, square_oauth.py), or
+          with an access token pasted from Square's Developer Dashboard (Advanced).
 
 Files are read with the column layout saved the first time that file layout was imported by hand
 (POS → Import a file, with "remember this layout" ticked). A file with an unknown layout is staged
@@ -36,13 +37,14 @@ import models
 import pos
 import pos_profile
 import secretbox
+import square_oauth
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["pos-sources"])
 manager_only = require_role("owner", "manager")
 
 MAX_BYTES = 10_000_000
-SQUARE_HOSTS = {"production": "https://connect.squareup.com", "sandbox": "https://connect.squareupsandbox.com"}
+SQUARE_HOSTS = square_oauth.SQUARE_HOSTS
 SQUARE_VERSION = "2024-10-17"
 FILE_TYPES = (".csv", ".xlsx", ".xls", ".txt")
 
@@ -168,7 +170,7 @@ def square_bills(payments: list, tz) -> list:
 async def fetch_square(config: dict, since: datetime, until: datetime) -> list:
     host = SQUARE_HOSTS.get(config.get("environment", "production"))
     if not config.get("access_token"):
-        raise SourceError("Add the Square access token")
+        raise SourceError("Press Connect with Square" if config.get("oauth") else "Add the Square access token")
     params = {"begin_time": since.isoformat(), "end_time": until.isoformat(), "sort_order": "ASC", "limit": 100}
     if config.get("location_id"):
         params["location_id"] = config["location_id"]
@@ -182,6 +184,8 @@ async def fetch_square(config: dict, since: datetime, until: datetime) -> list:
         for _ in range(50):  # up to 5,000 payments per run
             r = await client.get(f"{host}/v2/payments", params=params, headers=headers)
             if r.status_code == 401:
+                if config.get("oauth"):
+                    raise square_oauth.ReconnectNeeded("Square no longer accepts the connection")
                 raise SourceError("Square rejected the access token")
             if r.status_code >= 400:
                 raise SourceError(f"Square returned an error ({r.status_code})")
@@ -196,7 +200,12 @@ async def fetch_square(config: dict, since: datetime, until: datetime) -> list:
 async def import_square(session, source: models.PosSource, at: Optional[datetime] = None) -> dict:
     at = at or now()
     since = (source.last_run_at or at - timedelta(days=30)) - timedelta(hours=12)  # overlap; duplicates are skipped
-    payments = await fetch_square(source.config, since, at)
+    await square_oauth.ensure_fresh(session, source, at)
+    try:
+        payments = await fetch_square(source.config, since, at)
+    except square_oauth.ReconnectNeeded as e:
+        await square_oauth.mark_reconnect(session, source, str(e), at)
+        raise
     outlet = await session.get(models.Outlet, source.outlet_id)
     bills = square_bills(payments, ZoneInfo(outlet.timezone))
     if not bills:
@@ -217,6 +226,8 @@ async def run_source(session, source: models.PosSource, at: Optional[datetime] =
             out = await import_square(session, source, at)
         else:
             return {"status": source.last_status, "message": "Emailed reports are imported when they arrive"}
+    except square_oauth.ReconnectNeeded as e:
+        out = {"status": "reconnect", "message": f"Reconnect Square: {e}"}
     except (SourceError, httpx.HTTPError) as e:
         out = {"status": "error", "message": str(e) or e.__class__.__name__}
     source.last_run_at, source.last_status, source.last_message = at or now(), out["status"], out["message"][:500]
@@ -226,6 +237,7 @@ async def run_source(session, source: models.PosSource, at: Optional[datetime] =
 async def run_due(session, at: Optional[datetime] = None, business_ids: Optional[list] = None) -> int:
     """Daily: fetch each enabled link and API source not run in the last 20 hours."""
     at = at or now()
+    await square_oauth.refresh_due(session, at, business_ids)  # keeps Square tokens alive, even for sources turned off
     s = models.PosSource
     q = select(s).where(s.enabled.is_(True), s.kind.in_(("url", "square")))         .where((s.last_run_at.is_(None)) | (s.last_run_at < at - timedelta(hours=20)))
     if business_ids is not None:
@@ -261,8 +273,10 @@ class SourceIn(BaseModel):
 
 def source_out(s: models.PosSource) -> dict:
     cfg = dict(s.config or {})
-    if "access_token" in cfg:
-        cfg["access_token_set"] = bool(cfg.pop("access_token"))
+    if "access_token" in cfg or cfg.get("oauth"):
+        cfg["access_token_set"] = bool(cfg.pop("access_token", None))
+    if "refresh_token" in cfg:
+        cfg["refresh_token_set"] = bool(cfg.pop("refresh_token"))
     return {"id": s.id, "kind": s.kind, "name": s.name, "outlet_id": s.outlet_id, "config": cfg, "enabled": s.enabled,
             "create_customers": s.create_customers, "email_address": inbound_address(s.inbound_token) if s.inbound_token else None,
             "last_run_at": s.last_run_at, "last_status": s.last_status, "last_message": s.last_message, "created_at": s.created_at}
@@ -285,11 +299,18 @@ def _config(payload: SourceIn, current: dict) -> dict:
             raise HTTPException(status_code=422, detail=str(e))
         return {"url": payload.url}
     if payload.kind == "square":
-        sq = (payload.square or SquareConfig()).model_dump()
-        sq["access_token"] = secretbox.seal(sq["access_token"]) or current.get("access_token")
-        if not sq["access_token"]:
+        sq = payload.square or SquareConfig()
+        cfg = dict(current)
+        cfg["location_id"] = sq.location_id or None
+        if sq.access_token:  # a pasted token replaces a Square connection
+            for k in square_oauth.OAUTH_KEYS:
+                cfg.pop(k, None)
+            cfg["access_token"] = secretbox.seal(sq.access_token)
+        if not cfg.get("oauth"):  # a connected source stays on the server's Square environment
+            cfg["environment"] = sq.environment
+        if not cfg.get("access_token") and not cfg.get("oauth"):
             raise HTTPException(status_code=422, detail="Add the Square access token")
-        return sq
+        return cfg
     return {}
 
 

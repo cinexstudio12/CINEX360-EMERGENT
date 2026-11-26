@@ -24,6 +24,7 @@ import ads
 import jobs
 import wifi
 import pos_sources
+import square_oauth
 import inventory
 import autonomy
 import market
@@ -128,6 +129,7 @@ api_router.include_router(ads.router)
 api_router.include_router(jobs.router)
 api_router.include_router(wifi.router)
 api_router.include_router(pos_sources.router)
+api_router.include_router(square_oauth.router)
 api_router.include_router(inventory.router)
 api_router.include_router(autonomy.router)
 api_router.include_router(market.router)

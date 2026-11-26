@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Copy, Link2, Mail, Play, Plug, Trash2 } from "lucide-react";
+import { Copy, Link2, Mail, MapPin, Play, Plug, RefreshCw, Trash2, Unplug } from "lucide-react";
 import { useDemo } from "../DemoContext";
 import { Empty, Panel, Pill } from "../ui";
 import { api, apiError } from "@/lib/api";
@@ -10,18 +10,59 @@ import { fmtDateTime } from "@/lib/time";
 export const KINDS = {
   url: { icon: Link2, title: "A link to the export", text: "A Google Sheet published as CSV, or a Dropbox/OneDrive link your POS updates. Fetched every day." },
   email: { icon: Mail, title: "Emailed reports", text: "Many POS systems can email a daily sales report. Send it to your own import address." },
-  square: { icon: Plug, title: "Square", text: "Reads payments straight from Square every day, using an access token from Square's Developer Dashboard." },
+  square: { icon: Plug, title: "Square", text: "Reads payments straight from Square every day. Connect your Square account in a couple of clicks." },
 };
-const TONE = { ok: "ok", no_new: "muted", needs_mapping: "warn", error: "err" };
-const LABEL = { ok: "Imported", no_new: "Up to date", needs_mapping: "Needs a one-time setup", error: "Problem" };
+const TONE = { ok: "ok", no_new: "muted", needs_mapping: "warn", error: "err", reconnect: "err" };
+const LABEL = { ok: "Imported", no_new: "Up to date", needs_mapping: "Needs a one-time setup", error: "Problem", reconnect: "Reconnect needed" };
+
+// What the screen says when Square sends the owner back here (?square=...)
+export const SQUARE_RESULTS = {
+  connected: "Square is connected. Sales import every night, or press Run now.",
+  denied: "Square wasn't connected: access was declined on Square.",
+  expired: "That Square sign-in link expired or was already used. Press Connect with Square again.",
+  signin: "Sign in as the owner or manager who started the connection, then press Connect with Square again.",
+  not_setup: "Connect with Square isn't set up yet.",
+  error: "Square couldn't be connected. Please try again.",
+};
+
+// The state of a Square source's connection, for its buttons and label
+export const squareState = (s) => {
+  const c = s?.config || {};
+  if (!c.oauth) return "pasted";
+  if (c.reconnect_needed || s.last_status === "reconnect") return "reconnect";
+  return c.access_token_set ? "connected" : "disconnected";
+};
+
+const startSquare = async (notify) => {
+  try { window.location.assign((await api.get("/pos/square/connect")).data.url); } catch (ex) { notify(apiError(ex)); }
+};
+
+const squareResultFromUrl = () => {
+  try {
+    const sp = new URLSearchParams(window.location.search);
+    const r = sp.get("square");
+    if (!r) return null;
+    sp.delete("square");
+    const rest = sp.toString();
+    window.history.replaceState(null, "", window.location.pathname + (rest ? "?" + rest : ""));
+    return SQUARE_RESULTS[r] || SQUARE_RESULTS.error;
+  } catch { return null; }
+};
 
 const PosAutoImports = () => {
   const d = useDemo();
   const [rows, setRows] = useState(null);
   const [adding, setAdding] = useState(null);
   const [running, setRunning] = useState(null);
+  const [square, setSquare] = useState(null);
   const load = useCallback(() => api.get("/pos/sources").then((r) => setRows(r.data)).catch(() => setRows([])), []);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { api.get("/pos/square/status").then((r) => setSquare(r.data)).catch(() => setSquare({ configured: false })); }, []);
+  const { notify } = d;
+  useEffect(() => {
+    const msg = squareResultFromUrl();
+    if (msg) notify(msg);
+  }, [notify]);
 
   const run = async (s) => {
     setRunning(s.id);
@@ -34,6 +75,10 @@ const PosAutoImports = () => {
     load();
   };
   const remove = async (s) => { await api.delete(`/pos/sources/${s.id}`); load(); };
+  const disconnect = async (s) => {
+    try { await api.post(`/pos/sources/${s.id}/disconnect`); d.notify("Square disconnected"); } catch (ex) { d.notify(apiError(ex)); }
+    load();
+  };
 
   return (
     <div className="space-y-6" data-testid="pos-auto">
@@ -42,6 +87,7 @@ const PosAutoImports = () => {
         <div className="space-y-3" data-testid="pos-sources">
           {rows.map((s) => {
             const K = KINDS[s.kind];
+            const sq = s.kind === "square" ? squareState(s) : null;
             return (
               <div key={s.id} className="card p-5 flex flex-col sm:flex-row sm:items-center gap-4" data-testid={`pos-source-${s.kind}`}>
                 <K.icon size={18} className="text-[var(--gold)] shrink-0" />
@@ -50,11 +96,14 @@ const PosAutoImports = () => {
                   <p className="text-xs muted mt-1 break-all">
                     {s.kind === "url" && s.config.url}
                     {s.kind === "email" && <>Send reports to <b className="text-white" data-testid="pos-source-address">{s.email_address}</b></>}
-                    {s.kind === "square" && `Square ${s.config.environment}${s.config.location_id ? ` · location ${s.config.location_id}` : ""}`}
+                    {s.kind === "square" && <span data-testid="pos-square-status">{squareLine(s, sq)}</span>}
                   </p>
+                  {sq === "connected" && <SquareLocation source={s} onDone={load} />}
                   {s.last_message && <p className="text-xs mt-1" data-testid="pos-source-message">{s.last_run_at && `${fmtDateTime(s.last_run_at)}: `}{s.last_message}</p>}
                 </div>
-                <div className="flex gap-2 shrink-0">
+                <div className="flex gap-2 shrink-0 flex-wrap">
+                  {(sq === "reconnect" || sq === "disconnected") && <button className="btn-gold btn-sm" onClick={() => startSquare(d.notify)} disabled={!square?.configured} data-testid="pos-square-reconnect"><RefreshCw size={13} /> {sq === "reconnect" ? "Reconnect" : "Connect"}</button>}
+                  {sq === "connected" && <button className="btn-ghost btn-sm" onClick={() => disconnect(s)} data-testid="pos-square-disconnect"><Unplug size={13} /> Disconnect</button>}
                   {s.kind === "email"
                     ? <button className="btn-ghost btn-sm" onClick={() => navigator.clipboard?.writeText(s.email_address).then(() => d.notify("Address copied"), () => {})}><Copy size={13} /> Copy</button>
                     : <button className="btn-ghost btn-sm" onClick={() => run(s)} disabled={running === s.id} data-testid="pos-source-run"><Play size={13} /> {running === s.id ? "Running…" : "Run now"}</button>}
@@ -74,8 +123,64 @@ const PosAutoImports = () => {
           </button>
         ))}
       </div>
-      {adding && <AddSource kind={adding} onDone={() => { setAdding(null); load(); }} />}
+      {adding === "square" && <SquareConnect status={square} notify={d.notify} onDone={() => { setAdding(null); load(); }} />}
+      {adding && adding !== "square" && <AddSource kind={adding} onDone={() => { setAdding(null); load(); }} />}
     </div>
+  );
+};
+
+const squareLine = (s, sq) => {
+  const c = s.config;
+  const where = c.location_id ? ` · location ${c.location_id}` : "";
+  if (sq === "pasted") return `Square ${c.environment} · access token${where}`;
+  if (sq === "disconnected") return "Not connected to Square";
+  return `${sq === "reconnect" ? "Was connected" : "Connected"} to ${c.merchant_name || "Square"}${c.environment === "sandbox" ? " (sandbox)" : ""}${where || " · all locations"}`;
+};
+
+// Square: "Connect with Square" (OAuth), with the pasted-token form behind "Advanced"
+export const SquareConnect = ({ status, notify, onDone }) => {
+  const [advanced, setAdvanced] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const ready = !!status?.configured;
+  const go = async () => { setBusy(true); await startSquare(notify); setBusy(false); };
+  return (
+    <>
+      <Panel title="Connect Square">
+        <div className="space-y-3 text-sm" data-testid="pos-square-connect">
+          <p className="text-xs muted max-w-xl">You'll sign in to Square and allow Cinex360 to read your payments and business locations. Cinex360 can't take payments, issue refunds or change anything in Square.</p>
+          <button className="btn-gold btn-md" onClick={go} disabled={!ready || busy} data-testid="pos-square-connect-btn"><Plug size={14} /> {busy ? "Opening Square…" : "Connect with Square"}</button>
+          {status && !ready && <p className="text-xs text-[var(--warn)]" data-testid="pos-square-not-setup">Connect with Square isn't set up yet. You can paste an access token under Advanced for now.</p>}
+          <button type="button" className="text-xs underline muted block" onClick={() => setAdvanced(!advanced)} data-testid="pos-square-advanced">{advanced ? "Hide advanced" : "Advanced: paste an access token instead"}</button>
+        </div>
+      </Panel>
+      {advanced && <AddSource kind="square" onDone={onDone} />}
+    </>
+  );
+};
+
+const SquareLocation = ({ source, onDone }) => {
+  const [locs, setLocs] = useState(null);
+  const [err, setErr] = useState("");
+  const load = async () => { setErr(""); try { setLocs((await api.get(`/pos/sources/${source.id}/square/locations`)).data); } catch (ex) { setErr(apiError(ex)); } };
+  const pick = async (e) => {
+    const s = source;
+    await api.put(`/pos/sources/${s.id}`, { kind: s.kind, name: s.name, outlet_id: s.outlet_id, create_customers: s.create_customers, enabled: s.enabled,
+      square: { location_id: e.target.value || null, environment: s.config.environment } });
+    setLocs(null); onDone();
+  };
+  if (locs === null) {
+    return (
+      <p className="text-xs mt-1">
+        {err ? <span className="text-[var(--err)]">{err}</span>
+          : <button type="button" className="underline muted inline-flex items-center gap-1" onClick={load} data-testid="pos-square-locations"><MapPin size={11} /> Choose a location</button>}
+      </p>
+    );
+  }
+  return (
+    <select className="input mt-2 max-w-xs" value={source.config.location_id || ""} onChange={pick} data-testid="pos-square-location-select">
+      <option value="">All locations</option>
+      {locs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+    </select>
   );
 };
 

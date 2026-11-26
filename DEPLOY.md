@@ -51,7 +51,11 @@ Create `backend/.env.production` (Git ignores it; never paste these into chat):
 RESEND_API_KEY=re_...
 ADMIN_EMAILS=ayaysaxena@gmail.com
 ANTHROPIC_API_KEY=sk-ant-...      # optional: photos of POS reports and menus
+SQUARE_APP_ID=sq0idp-...          # optional: "Connect with Square" (developer.squareup.com → your app)
+SQUARE_APP_SECRET=sq0csp-...
 ```
+For Square, set the app's OAuth redirect URL (Square Developer Console → OAuth → Production) to
+`https://cinex360.com/api/pos/square/callback`.
 The deploy uploads it, merges it into the server's settings and deletes the uploaded copy. The database password,
 session secret and other internal secrets are generated on the server.
 
